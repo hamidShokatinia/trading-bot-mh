@@ -41,9 +41,9 @@ try {
     switch ($endpoint) {
         case 'state':
             $payload = $handler->buildPayload();
-            $payload['meta']['version'] = '3.6.0';
-            $payload['meta']['build_date'] = '2026-12-09';
-            $payload['meta']['changelog_count'] = 17;
+            $payload['meta']['version'] = '3.7.0';
+            $payload['meta']['build_date'] = '2026-12-20';
+            $payload['meta']['changelog_count'] = 18;
             echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             break;
 
@@ -131,11 +131,21 @@ try {
 
         case 'version':
             echo json_encode([
-                'version' => '3.6.0-react',
-                'build' => '2026.12.09',
+                'version' => '3.7.0-react',
+                'build' => '2026.12.20',
                 'engine' => 'PHP 8.1+ & React 18',
-                'phase' => 'Live Trading & Toobit Asset Telemetry',
+                'phase' => 'Live & Paper Parity & Demo Removal',
                 'changelog' => [
+                    [
+                        'version' => '3.7.0',
+                        'date' => '2026-12-20',
+                        'title' => 'Demo Mode Removal, Live-to-Paper Mirroring & Clean Config Baseline',
+                        'features' => [
+                            'Removed deprecated Demo trading mode, simulator, services, tests, and database rows (migration 006_remove_demo.sql)',
+                            'Mirrored live Martingale base and safety orders directly to paired paper cycles using live fill price, quantity, margin, fee, TP, and SL',
+                            'Sanitized .env.example credential fields and reset repository baseline without embedded secrets'
+                        ]
+                    ],
                     [
                         'version' => '3.6.0',
                         'date' => '2026-12-09',
@@ -315,7 +325,7 @@ try {
             echo json_encode([
                 'status' => 'ok',
                 'app' => 'trading-bot',
-                'version' => '3.6.0-react',
+                'version' => '3.7.0-react',
                 'env' => (string) $config->get('app.env', 'production'),
                 'time' => \TradingBot\Support\AppTime::now(),
                 'trading_mode' => (string) $config->get('trading.mode', 'paper'),

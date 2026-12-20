@@ -12,9 +12,19 @@ export const VersionModal = ({ isOpen, onClose }) => {
 
   if (!isOpen) return null;
 
-  const currentVer = versionData?.version || '3.6.0-react';
-  const buildDate = versionData?.build || '2026.12.09';
+  const currentVer = versionData?.version || '3.7.0-react';
+  const buildDate = versionData?.build || '2026.12.20';
   const changelog = versionData?.changelog || [
+    {
+      version: '3.7.0',
+      date: '2026-12-20',
+      title: 'Demo Mode Removal, Live-to-Paper Mirroring & Clean Config Baseline',
+      features: [
+        'Removed deprecated Demo trading mode, simulator, services, tests, and database rows (migration 006_remove_demo.sql)',
+        'Mirrored live Martingale base and safety orders directly to paired paper cycles using live fill price, quantity, margin, fee, TP, and SL',
+        'Sanitized .env.example credential fields and reset repository baseline without embedded secrets'
+      ]
+    },
     {
       version: '3.6.0',
       date: '2026-12-09',
