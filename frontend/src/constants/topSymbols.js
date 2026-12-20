@@ -1,0 +1,16 @@
+/**
+ * Top 50 USDT pairs shared by V-Shape / SP2L / BTB dashboards and backtest.
+ * Keep in sync with config/config.php market.symbols defaults and .env SYMBOLS.
+ */
+export const TOP_50_SYMBOLS = [
+  'BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT',
+  'DOGEUSDT', 'TONUSDT', 'ADAUSDT', 'TRXUSDT', 'AVAXUSDT',
+  'SHIBUSDT', 'LINKUSDT', 'BCHUSDT', 'DOTUSDT', 'NEARUSDT',
+  'LTCUSDT', 'POLUSDT', 'ICPUSDT', 'UNIUSDT', 'APTUSDT',
+  'ETCUSDT', 'HBARUSDT', 'XLMUSDT', 'ATOMUSDT', 'FILUSDT',
+  'ARBUSDT', 'OPUSDT', 'AAVEUSDT', 'MKRUSDT', 'INJUSDT',
+  'SUIUSDT', 'IMXUSDT', 'RENDERUSDT', 'GRTUSDT', 'ALGOUSDT',
+  'VETUSDT', 'STXUSDT', 'THETAUSDT', 'SANDUSDT', 'MANAUSDT',
+  'AXSUSDT', 'FTMUSDT', 'SEIUSDT', 'TIAUSDT', 'PEPEUSDT',
+  'WIFUSDT', 'BONKUSDT', 'WLDUSDT', 'ENAUSDT', 'JUPUSDT', 'XAUUSDT',
+];

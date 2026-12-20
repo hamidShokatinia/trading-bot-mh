@@ -1,0 +1,23 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Lightweight artisan-style CLI (not Laravel).
+ * Usage: php artisan trading:status
+ */
+
+$root = __DIR__;
+$app = require $root . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR . 'bootstrap.php';
+
+use TradingBot\Console\TradingCommand;
+
+$argv = $_SERVER['argv'] ?? [];
+array_shift($argv); // script name
+$command = $argv[0] ?? 'list';
+$args = array_slice($argv, 1);
+
+$runner = new TradingCommand($app);
+$code = $runner->run($command, $args);
+exit($code);

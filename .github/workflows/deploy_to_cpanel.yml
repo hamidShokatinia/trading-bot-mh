@@ -1,0 +1,268 @@
+name: Deploy to cPanel
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      force_composer:
+        description: Rebuild and deploy vendor from Composer
+        type: boolean
+        default: false
+      force_migrations:
+        description: Run database schema install on the server
+        type: boolean
+        default: true
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: true
+
+jobs:
+  web-deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      APP_URL: https://shokatinia.ir/trade/public
+      SERVER_DIR: /public_html/trade/
+    steps:
+    - name: Get latest code
+      uses: actions/checkout@v6
+      with:
+        fetch-depth: 0
+
+    - name: Check deployment changes
+      id: changes
+      shell: bash
+      run: |
+        BEFORE="${{ github.event.before }}"
+        CURRENT="${{ github.sha }}"
+        EVENT_NAME="${{ github.event_name }}"
+        FORCE_COMPOSER="${{ github.event.inputs.force_composer }}"
+        FORCE_MIGRATIONS="${{ github.event.inputs.force_migrations }}"
+
+        if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+          if [ "$FORCE_COMPOSER" = "true" ]; then
+            echo "composer=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "composer=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if [ "$FORCE_MIGRATIONS" = "true" ] || [ "$FORCE_COMPOSER" = "true" ]; then
+            echo "migrations=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "migrations=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          exit 0
+        fi
+
+        if [ -z "$BEFORE" ] || [[ "$BEFORE" =~ ^0+$ ]]; then
+          echo "composer=true" >> "$GITHUB_OUTPUT"
+          echo "migrations=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        COMPOSER=false
+        MIGRATIONS=false
+
+        if ! git diff --quiet "$BEFORE" "$CURRENT" -- composer.json composer.lock; then
+          COMPOSER=true
+        fi
+
+        if ! git diff --quiet "$BEFORE" "$CURRENT" -- database/; then
+          MIGRATIONS=true
+        fi
+
+        if [ "$COMPOSER" = "true" ]; then
+          MIGRATIONS=true
+        fi
+
+        echo "composer=$COMPOSER" >> "$GITHUB_OUTPUT"
+        echo "migrations=$MIGRATIONS" >> "$GITHUB_OUTPUT"
+
+    - name: Check deploy secrets
+      shell: bash
+      run: |
+        if [ -z "${{ secrets.SERVER }}" ] || [ -z "${{ secrets.USERNAME }}" ] || [ -z "${{ secrets.PASSWORD }}" ]; then
+          echo "SERVER, USERNAME, and PASSWORD secrets are required"
+          exit 1
+        fi
+
+    - name: Setup PHP
+      if: steps.changes.outputs.composer == 'true'
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: "8.1"
+        extensions: mbstring, curl, json, pdo_mysql
+        coverage: none
+
+    - name: Install Composer dependencies
+      if: steps.changes.outputs.composer == 'true'
+      run: |
+        composer config repositories.packagist composer https://repo.packagist.org
+        rm -rf vendor
+        if ! composer install \
+          --no-dev \
+          --optimize-autoloader \
+          --no-interaction \
+          --prefer-dist; then
+          echo "composer.lock is out of date; resolving with composer update"
+          composer update \
+            --no-dev \
+            --optimize-autoloader \
+            --no-interaction \
+            --prefer-dist
+        fi
+
+    - name: Zip vendor
+      if: steps.changes.outputs.composer == 'true'
+      run: |
+        zip -9 -r vendor.zip vendor \
+          -x "vendor/*/*/tests/*" \
+          -x "vendor/*/*/Tests/*" \
+          -x "vendor/*/*/docs/*" \
+          -x "vendor/*/*/doc/*" \
+          -x "vendor/*/*/examples/*" \
+          -x "vendor/*/*/.git/*" \
+          -x "vendor/*/*/phpunit.xml" \
+          -x "vendor/*/*/phpunit.xml.dist" \
+          -x "vendor/*/*/README*" \
+          -x "vendor/*/*/CHANGELOG*" \
+          -x "vendor/*/*/LICENSE*"
+        rm -rf vendor
+
+    - name: Create deployment token
+      if: steps.changes.outputs.composer == 'true' || steps.changes.outputs.migrations == 'true'
+      shell: bash
+      run: |
+        DEPLOY_TOKEN="$(openssl rand -hex 32)"
+        echo "::add-mask::$DEPLOY_TOKEN"
+        echo "DEPLOY_TOKEN=$DEPLOY_TOKEN" >> "$GITHUB_ENV"
+        printf '%s' "$DEPLOY_TOKEN" > deploy.token
+        printf '%s' "$DEPLOY_TOKEN" > public/deploy.token
+        export DEPLOY_TOKEN
+        python3 - <<'PY'
+        import os
+        from pathlib import Path
+
+        token = os.environ["DEPLOY_TOKEN"]
+        public = Path("public")
+        wrapper = """<?php
+        declare(strict_types=1);
+
+        $deployToken = $_SERVER['HTTP_X_DEPLOY_TOKEN'] ?? $_SERVER['REDIRECT_HTTP_X_DEPLOY_TOKEN'] ?? '';
+
+        if (!hash_equals('__TOKEN__', (string) $deployToken)) {
+            http_response_code(403);
+            header('Content-Type: application/json');
+            echo '{"success":false,"message":"Forbidden"}';
+            exit;
+        }
+
+        require dirname(__DIR__) . '/src/Deploy/HttpRunner.php';
+        \\TradingBot\\Deploy\\HttpRunner::run('__ACTION__', dirname(__DIR__));
+        """
+
+        for name, action in (
+            ("deploy-vendor.php", "vendor"),
+            ("deploy-migrations.php", "migrate"),
+            ("deploy-cleanup.php", "cleanup"),
+        ):
+            public.joinpath(name).write_text(
+                wrapper.replace("__TOKEN__", token).replace("__ACTION__", action),
+                encoding="utf-8",
+            )
+        PY
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+
+    - name: Build React App
+      run: |
+        cd frontend
+        npm ci --registry https://registry.npmjs.org/
+        npx vite build
+
+    - name: Sync files
+      id: ftp
+      shell: bash
+      env:
+        FTP_SERVER: ${{ secrets.SERVER }}
+        FTP_USERNAME: ${{ secrets.USERNAME }}
+        FTP_PASSWORD: ${{ secrets.PASSWORD }}
+        FTP_SERVER_DIR: ${{ env.SERVER_DIR }}
+        FTP_MODULE_DIR: ${{ runner.temp }}/ftp-deploy/node_modules
+      run: |
+        # FTP-Deploy-Action speaks EPSV. This host answers, then drops that data
+        # port (ETIMEDOUT on the passive port). Classic PASV is the mode that worked.
+        mkdir -p "$RUNNER_TEMP/ftp-deploy"
+        npm init -y --prefix "$RUNNER_TEMP/ftp-deploy" >/dev/null
+        npm install --prefix "$RUNNER_TEMP/ftp-deploy" --registry https://registry.npmjs.org/ basic-ftp@^6.2.6
+        node scripts/ftp-deploy.mjs
+
+    - name: Extract vendor on server
+      if: steps.changes.outputs.composer == 'true'
+      shell: bash
+      run: |
+        if ! curl \
+          --fail-with-body \
+          --silent \
+          --show-error \
+          --max-time 600 \
+          --header "X-Deploy-Token: $DEPLOY_TOKEN" \
+          "$APP_URL/deploy-vendor.php"; then
+          echo "deploy-vendor.php failed, retrying via index.php"
+          curl \
+            --fail-with-body \
+            --silent \
+            --show-error \
+            --max-time 600 \
+            --header "X-Deploy-Token: $DEPLOY_TOKEN" \
+            "$APP_URL/index.php?deploy=vendor"
+        fi
+
+    - name: Run database migrations
+      if: steps.changes.outputs.migrations == 'true'
+      shell: bash
+      run: |
+        if ! curl \
+          --fail-with-body \
+          --silent \
+          --show-error \
+          --max-time 300 \
+          --header "X-Deploy-Token: $DEPLOY_TOKEN" \
+          "$APP_URL/deploy-migrations.php"; then
+          echo "deploy-migrations.php failed, retrying via index.php"
+          curl \
+            --fail-with-body \
+            --silent \
+            --show-error \
+            --max-time 300 \
+            --header "X-Deploy-Token: $DEPLOY_TOKEN" \
+            "$APP_URL/index.php?deploy=migrate"
+        fi
+
+    - name: Delete temp deploy files
+      if: always() && steps.ftp.outcome == 'success' && (steps.changes.outputs.composer == 'true' || steps.changes.outputs.migrations == 'true')
+      shell: bash
+      run: |
+        if ! curl \
+          --fail-with-body \
+          --silent \
+          --show-error \
+          --max-time 60 \
+          --header "X-Deploy-Token: $DEPLOY_TOKEN" \
+          "$APP_URL/deploy-cleanup.php"; then
+          echo "deploy-cleanup.php failed, retrying via index.php"
+          curl \
+            --fail-with-body \
+            --silent \
+            --show-error \
+            --max-time 60 \
+            --header "X-Deploy-Token: $DEPLOY_TOKEN" \
+            "$APP_URL/index.php?deploy=cleanup"
+        fi
