@@ -43,6 +43,11 @@ use TradingBot\Http\DashboardHandler;
 use TradingBot\Http\DashboardSettingsAuth;
 use TradingBot\Http\DashboardSettingsHandler;
 use TradingBot\Http\DashboardSettingsPageHandler;
+use TradingBot\Http\DashboardSignalsHandler;
+use TradingBot\Telegram\TelegramSignalParser;
+use TradingBot\Telegram\TelegramSignalRepository;
+use TradingBot\Telegram\TelegramSignalWatcher;
+use TradingBot\Telegram\TelegramUserClient;
 use TradingBot\Reports\DashboardRepository;
 use TradingBot\Reports\PerformanceReportRepository;
 use TradingBot\Reports\TradingReportFormatter;
@@ -766,6 +771,58 @@ final class Container
             new DashboardSettingsAuth(),
             $this->app->root() . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'dashboard_settings.php'
         ));
+    }
+
+    public function telegramUserClient(): TelegramUserClient
+    {
+        return $this->once(
+            'telegram_user_client',
+            fn (): TelegramUserClient => new TelegramUserClient($this->app->root(), $this->config())
+        );
+    }
+
+    public function telegramSignalRepository(): TelegramSignalRepository
+    {
+        return $this->once(
+            'telegram_signal_repository',
+            fn (): TelegramSignalRepository => new TelegramSignalRepository($this->app->db())
+        );
+    }
+
+    public function telegramSignalWatcher(): TelegramSignalWatcher
+    {
+        return $this->once(
+            'telegram_signal_watcher',
+            fn (): TelegramSignalWatcher => new TelegramSignalWatcher(
+                $this->config(),
+                $this->logger(),
+                $this->telegramUserClient(),
+                $this->telegramSignalRepository(),
+                new TelegramSignalParser(),
+                $this->strategyRepository(),
+                $this->positionRepository(),
+                $this->paperTrader(),
+                $this->marketData(),
+                $this->notifications(),
+                $this->signalFormatter()
+            )
+        );
+    }
+
+    public function dashboardSignalsHandler(): DashboardSignalsHandler
+    {
+        return $this->once(
+            'dashboard_signals_handler',
+            fn (): DashboardSignalsHandler => new DashboardSignalsHandler(
+                $this->app,
+                $this->config(),
+                $this->dashboardHandler(),
+                new DashboardSettingsAuth(),
+                $this->telegramUserClient(),
+                $this->telegramSignalRepository(),
+                $this->telegramSignalWatcher()
+            )
+        );
     }
 
     public function dashboardSettingsPageHandler(): DashboardSettingsPageHandler

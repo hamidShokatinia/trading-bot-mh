@@ -5,6 +5,7 @@ export const CONFIG_SECTIONS = [
     title: 'Live Settings',
     icon: '🔴',
     tabs: [
+      { group: 'live_gate', label: 'Order Gate' },
       { group: 'live_strategies', label: 'Strategy' },
       { group: 'live_risk', label: 'Risk & Size' },
       { group: 'live', label: 'Trading' },
@@ -32,6 +33,16 @@ export const CONFIG_SECTIONS = [
     icon: '🪜',
     tabs: [
       { group: 'martingale', label: 'Martingale DCA' },
+    ],
+  },
+  {
+    id: 'signals',
+    label: 'Signals',
+    title: 'Telegram & Signal Watch',
+    icon: '📡',
+    tabs: [
+      { group: 'telegram', label: 'Telegram' },
+      { group: 'signal_watch', label: 'Signal Watch' },
     ],
   },
   {

@@ -37,6 +37,15 @@ return [
         'chat_id' => Helpers::envString('TELEGRAM_CHAT_ID', ''),
         'parse_mode' => Helpers::envString('TELEGRAM_PARSE_MODE', 'HTML'),
         'api_url' => Helpers::envString('TELEGRAM_API_URL', 'https://telegram.one-developer.ir/sendMessage'),
+        'fallback_official' => Helpers::envBool('TELEGRAM_FALLBACK_OFFICIAL', false),
+        'api_id' => Helpers::envString('TELEGRAM_API_ID', ''),
+        'api_hash' => Helpers::envString('TELEGRAM_API_HASH', ''),
+    ],
+    'signal_watch' => [
+        'enabled' => Helpers::envBool('SIGNAL_WATCH_ENABLED', false),
+        'paper_auto_trade' => Helpers::envBool('SIGNAL_WATCH_PAPER_AUTO_TRADE', false),
+        'leverage' => Helpers::envInt('SIGNAL_WATCH_LEVERAGE', 5),
+        'position_size' => Helpers::envFloat('SIGNAL_WATCH_POSITION_SIZE', 25.0),
     ],
     'market' => [
         'provider' => Helpers::envString('MARKET_DATA_PROVIDER', 'toobit'),

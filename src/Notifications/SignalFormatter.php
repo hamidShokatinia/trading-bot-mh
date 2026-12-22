@@ -8,6 +8,7 @@ use TradingBot\Support\Format;
 use TradingBot\Support\AppTime;
 use TradingBot\Trading\PnLCalculator;
 use TradingBot\Trading\Position;
+use TradingBot\Notifications\TelegramEventLayout;
 
 final class SignalFormatter
 {
@@ -19,89 +20,91 @@ final class SignalFormatter
 
     public function opened(Position $position): string
     {
-        $icon = $position->side === 'LONG' ? '🟢' : '🔴';
-        $reasons = '';
-
+        $reasons = [];
         foreach ($position->reasons as $reason) {
-            $reasons .= "\n• " . $this->e((string) $reason);
+            $reasons[] = (string) $reason;
         }
 
-        return $icon . ' <b>' . $this->e($position->side) . ' ' . $this->e((string) $position->leverage) . 'x</b>'
-            . "\n\n💰 <b>" . $this->e($position->symbol) . '</b>'
-            . "\n📌 Strategy: " . $this->e($this->strategyLabel($position->strategySlug))
-            . "\n🔀 Mode: " . $this->e($this->signalModeLabel($position))
-            . "\n\n📊 Market Price: " . $this->e(Format::price($position->entryPrice))
-            . "\n🎯 Entry: " . $this->e(Format::price($position->entryPrice))
-            . "\n\n🛑 Stop Loss: " . $this->e(Format::price($position->stopLoss))
-            . "\n💵 Take Profit: " . $this->e(Format::price($position->takeProfit))
-            . "\n\n📈 Risk/Reward: 1:" . $this->e(Format::number($position->riskReward, 2))
-            . "\n\n⏱ Timeframe: " . $this->e($position->timeframe)
-            . "\n🔥 Confidence: " . $this->e((string) $position->confidence) . '%'
-            . ($position->aiReviewed
-                ? "\n🤖 AI: " . $this->e((string) ($position->aiDecision ?? 'APPROVE'))
-                    . ($position->aiAdjusted ? ' (adjusted)' : '')
-                    . ($position->aiRationale ? "\n↳ " . $this->e($position->aiRationale) : '')
-                : '')
-            . ($reasons !== '' ? "\n\n📌 Reasons:" . $reasons : '')
-            . "\n\n━━━━━"
-            . ($position->isExchangeLive() ? "\n📌 Live Position" : "\n📌 Paper Position")
-            . "\nSize: " . $this->e(Format::money($this->sizeFor($position), 2, false))
-            . "\nLeverage: " . $this->e((string) $position->leverage) . 'x'
-            . "\nStatus: OPEN"
-            . ($position->exchangeOrderId
-                ? "\nExchange: LIVE #" . $this->e($position->exchangeOrderId)
-                : "\nMode: PAPER");
+        return TelegramEventLayout::render([
+            'book' => $position->isExchangeLive() ? 'LIVE' : 'PAPER',
+            'event' => 'POSITION OPENED',
+            'symbol' => $position->symbol,
+            'side' => $position->side,
+            'leverage' => $position->leverage,
+            'position_id' => $position->id,
+            'strategy' => $this->strategyLabel($position->strategySlug),
+            'entry' => $position->entryPrice,
+            'take_profit' => $position->takeProfit,
+            'stop_loss' => $position->stopLoss,
+            'quantity' => (float) ($position->quantity ?? 0.0),
+            'margin' => $this->sizeFor($position),
+            'note' => 'Mode: ' . $this->signalModeLabel($position)
+                . ' · TF ' . $position->timeframe
+                . ' · RR 1:' . Format::number($position->riskReward, 2)
+                . ' · Conf ' . $position->confidence . '%'
+                . ($position->aiReviewed ? ' · AI: ' . (string) ($position->aiDecision ?? 'APPROVE') : '')
+                . ($reasons !== [] ? "\n" . implode(' · ', $reasons) : ''),
+        ]);
     }
 
     public function update(Position $position, float $priceChange, float $leveraged, int $elapsedSeconds): string
     {
         $profit = $this->profit($leveraged, $position);
 
-        return '↳ 📊 Update'
-            . "\n\n💰 " . $this->e($position->symbol)
-            . "\n📌 Strategy: " . $this->e($this->strategyLabel($position->strategySlug))
-            . "\n🔀 Mode: " . $this->e($this->signalModeLabel($position))
-            . "\nSize: " . $this->e(Format::money($this->sizeFor($position), 2, false))
-            . "\n\n📊 Market Price: " . $this->e(Format::price($position->currentPrice))
-            . "\n🎯 Entry: " . $this->e(Format::price($position->entryPrice))
-            . "\n\n🛑 Stop Loss: " . $this->e(Format::price($position->stopLoss))
-            . "\n💵 Take Profit: " . $this->e(Format::price($position->takeProfit))
-            . "\n\nLeveraged PnL: " . $this->e(Format::percent($leveraged))
-            . "\nProfit: " . $this->e(Format::money($profit))
-            . "\n\n⏱ " . $this->e(Format::duration($elapsedSeconds)) . ' elapsed';
+        return TelegramEventLayout::render([
+            'book' => $position->isExchangeLive() ? 'LIVE' : 'PAPER',
+            'event' => 'POSITION UPDATE',
+            'symbol' => $position->symbol,
+            'side' => $position->side,
+            'leverage' => $position->leverage,
+            'position_id' => $position->id,
+            'strategy' => $this->strategyLabel($position->strategySlug),
+            'entry' => $position->entryPrice,
+            'exit' => $position->currentPrice,
+            'take_profit' => $position->takeProfit,
+            'stop_loss' => $position->stopLoss,
+            'margin' => $this->sizeFor($position),
+            'pnl_percent' => $leveraged,
+            'pnl_usdt' => $profit,
+            'note' => Format::duration($elapsedSeconds) . ' elapsed',
+        ]);
     }
 
     public function close(Position $position, ?string $titleOverride = null): string
     {
         $title = $titleOverride ?? $this->closeTitle($position);
         $result = match ($position->result) {
-            'WIN' => '✅ WIN',
-            'BREAKEVEN' => '➖ BREAKEVEN',
-            default => '❌ LOSS',
+            'WIN' => 'WIN',
+            'BREAKEVEN' => 'BREAKEVEN',
+            default => 'LOSS',
         };
         $opened = AppTime::toUnix($position->openedAt);
         $closed = AppTime::toUnix($position->closedAt ?? AppTime::now());
         $profit = $this->profit((float) $position->leveragedPnlPercent, $position);
+        $fees = abs((float) ($position->openFee ?? 0.0))
+            + abs((float) ($position->closeFee ?? 0.0))
+            + abs((float) ($position->fundingFee ?? 0.0));
 
-        return $title
-            . "\n\n💰 " . $this->e($position->symbol)
-            . ' ' . $this->e($position->side) . ' ' . $this->e((string) $position->leverage) . 'x'
-            . "\n📌 Strategy: " . $this->e($this->strategyLabel($position->strategySlug))
-            . "\n🔀 Mode: " . $this->e($this->signalModeLabel($position))
-            . "\nSize: " . $this->e(Format::money($this->sizeFor($position), 2, false))
-            . "\n\n🎯 Entry: " . $this->e(Format::price($position->entryPrice))
-            . "\n📊 Exit: " . $this->e(Format::price((float) $position->closePrice))
-            . "\n🛑 Stop Loss: " . $this->e(Format::price($position->stopLoss))
-            . "\n💵 Take Profit: " . $this->e(Format::price($position->takeProfit))
-            . "\n\nLeveraged PnL: " . $this->e(Format::percent((float) $position->leveragedPnlPercent))
-            . "\nProfit: " . $this->e(Format::money($profit))
-            . ($position->realizedPnlUsdt !== null ? "\nRealized P&L: " . $this->e(Format::number((float) $position->realizedPnlUsdt, 8)) . ' USDT' : '')
-            . ($position->openFee !== null ? "\nOpening fee: " . $this->e(Format::number((float) $position->openFee, 8)) . ' USDT' : '')
-            . ($position->closeFee !== null ? "\nClosing fee: " . $this->e(Format::number((float) $position->closeFee, 8)) . ' USDT' : '')
-            . ($position->fundingFee !== null ? "\nFunding fee: " . $this->e(Format::number((float) $position->fundingFee, 8)) . ' USDT' : '')
-            . ($position->positionPnlUsdt !== null ? "\nPosition P&L: " . $this->e(Format::number((float) $position->positionPnlUsdt, 8)) . ' USDT' : '')
-            . "\n\n⏱ " . $this->e(Format::duration($closed - $opened)) . ' elapsed'
-            . "\n\nResult: " . $result;
+        return TelegramEventLayout::render([
+            'book' => $position->isExchangeLive() ? 'LIVE' : 'PAPER',
+            'event' => trim(str_replace('↳ ', '', $title)),
+            'symbol' => $position->symbol,
+            'side' => $position->side,
+            'leverage' => $position->leverage,
+            'position_id' => $position->id,
+            'strategy' => $this->strategyLabel($position->strategySlug),
+            'entry' => $position->entryPrice,
+            'exit' => (float) ($position->closePrice ?? $position->currentPrice),
+            'take_profit' => $position->takeProfit,
+            'stop_loss' => $position->stopLoss,
+            'quantity' => (float) ($position->quantity ?? 0.0),
+            'margin' => $this->sizeFor($position),
+            'fees' => $fees > 0.0 ? $fees : null,
+            'pnl_percent' => (float) $position->leveragedPnlPercent,
+            'pnl_usdt' => $position->realizedPnlUsdt ?? $position->positionPnlUsdt ?? $profit,
+            'result' => $result,
+            'note' => Format::duration($closed - $opened) . ' elapsed',
+        ]);
     }
 
     private function closeTitle(Position $position): string
@@ -141,6 +144,7 @@ final class SignalFormatter
     {
         return match ($slug) {
             'martingale' => 'Martingale',
+            'telegram_signal' => 'Telegram Signal',
             default => $slug ? str_replace('_', ' ', ucwords($slug, '_')) : 'Unknown',
         };
     }

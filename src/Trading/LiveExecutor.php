@@ -257,6 +257,7 @@ final class LiveExecutor
         if ($this->exchange instanceof ToobitFuturesExchange && ($effectiveTp > 0.0 || $plan->stopLoss > 0.0)) {
             try {
                 $stopQty = (float) ($order->filledQuantity ?? $order->quantity);
+                $stopQty = $this->normalizeTradingStopQuantity($symbol, $stopQty, $entry, $effectiveNotional);
                 $tickSize = $this->priceTickSize($symbol);
                 $this->exchange->setTradingStop(
                     $symbol,
@@ -421,15 +422,14 @@ final class LiveExecutor
 
         try {
             $stopQty = $position->quantity !== null && $position->quantity > 0 ? (float) $position->quantity : null;
-            if ($stopQty !== null && $stopQty > 0.0 && $position->entryPrice > 0.0) {
-                $rules = $this->exchangeInfo?->tryRulesFor($position->symbol);
-                $mult = $rules?->contractMultiplier ?? 0.0;
+            if ($stopQty !== null && $stopQty > 0.0) {
                 $expectedNotional = $this->marginFor($position) * max(1, $position->leverage);
-                if ($rules !== null && $mult > 0.0 && $mult < 1.0 && $rules->stepSize >= 1.0 - 1e-12
-                    && $expectedNotional > 0.0 && $this->notionalMatches($stopQty * $position->entryPrice, $expectedNotional)
-                ) {
-                    $stopQty = $stopQty / $mult;
-                }
+                $stopQty = $this->normalizeTradingStopQuantity(
+                    $position->symbol,
+                    $stopQty,
+                    (float) $position->entryPrice,
+                    $expectedNotional
+                );
             }
 
             return $this->exchange->setTradingStop(
@@ -624,6 +624,49 @@ final class LiveExecutor
             $exchangePosition->unrealizedPnl,
             $meta
         );
+    }
+
+    /**
+     * Convert a stored coin quantity into a Toobit trading-stop contract size and round to filters.
+     */
+    public function normalizeTradingStopQuantity(string $symbol, float $qty, float $entry, float $expectedNotional): float
+    {
+        if ($qty <= 0.0) {
+            return $qty;
+        }
+
+        $rules = $this->exchangeInfo?->tryRulesFor($symbol);
+        $mult = $rules?->contractMultiplier ?? 0.0;
+        $contractQty = $qty;
+
+        if ($rules !== null && $mult > 0.0) {
+            $coinNotional = $entry > 0.0 ? $qty * $entry : 0.0;
+            $contractNotional = $entry > 0.0 ? $qty * $mult * $entry : 0.0;
+            $looksLikeCoins = $expectedNotional > 0.0 && $this->notionalMatches($coinNotional, $expectedNotional);
+            $looksLikeContracts = $expectedNotional > 0.0 && $this->notionalMatches($contractNotional, $expectedNotional);
+
+            if ($looksLikeCoins && $mult < 1.0 && $rules->stepSize >= 1.0 - 1e-12) {
+                $contractQty = $qty / $mult;
+            } elseif (!$looksLikeContracts && $mult < 1.0 && $rules->stepSize >= 1.0 - 1e-12 && $qty < $rules->stepSize) {
+                $contractQty = $qty / $mult;
+            }
+        }
+
+        if ($rules !== null && $rules->stepSize > 0.0) {
+            $steps = floor(($contractQty / $rules->stepSize) + 1e-12);
+            $contractQty = $steps * $rules->stepSize;
+            if ($contractQty <= 0.0 && $rules->minQty > 0.0) {
+                $contractQty = $rules->minQty;
+            } elseif ($rules->minQty > 0.0 && $contractQty + 1e-12 < $rules->minQty) {
+                $contractQty = $rules->minQty;
+            }
+        }
+
+        if ($rules !== null && $rules->maxQty > 0.0 && $contractQty > $rules->maxQty) {
+            $contractQty = $rules->maxQty;
+        }
+
+        return $contractQty;
     }
 
     private function coinQuantity(float $fillQty, float $plannedQty, float $entry, float $notional, string $symbol): float

@@ -52,6 +52,7 @@ cPanel cron examples:
 ```text
 * * * * * php /home/USER/trading-bot/cron/position_monitor.php
 * * * * * php /home/USER/trading-bot/cron/market_scan.php
+* * * * * php /home/USER/trading-bot/cron/telegram_signal_watch.php
 ```
 
 ## OHLC resolution

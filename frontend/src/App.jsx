@@ -14,6 +14,7 @@ import { TradeHistoryTable } from './components/TradeHistoryTable';
 import { StrategyAnalytics } from './components/StrategyAnalytics';
 import { LogViewer } from './components/LogViewer';
 import { SettingsHub } from './components/SettingsHub';
+import { SignalsHub } from './components/SignalsHub';
 import { VersionModal } from './components/VersionModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
@@ -421,7 +422,7 @@ export const App = () => {
 
   // Require password at app load
   if (!isUnlocked) {
-    return <AppLockScreen onUnlocked={handleAppUnlocked} version="3.7.0" />;
+    return <AppLockScreen onUnlocked={handleAppUnlocked} version="3.8.0" />;
   }
 
   const filterLabel = strategyFilters.map((s) => STRATEGY_LABELS[s] || s.toUpperCase()).join(', ');
@@ -572,6 +573,24 @@ export const App = () => {
                 />
 
                 <StatCard
+                  title="Live Book Today"
+                  value={`${(data?.today_live?.realized_usdt_sum ?? 0) >= 0 ? '+' : '-'}$${Math.abs(parseFloat(data?.today_live?.realized_usdt_sum ?? 0)).toFixed(2)}`}
+                  meta={`${data?.today_live?.wins ?? 0}W / ${data?.today_live?.losses ?? 0}L · ${data?.today_live?.closed_count ?? 0} closed · ${(parseFloat(data?.today_live?.leveraged_pnl_sum ?? 0)).toFixed(2)}% lev`}
+                  type={parseFloat(data?.today_live?.realized_usdt_sum ?? 0) >= 0 ? 'bull' : 'bear'}
+                  badgeText="Live"
+                  icon={STAT_ICONS.live}
+                />
+
+                <StatCard
+                  title="Paper Book Today"
+                  value={`${(data?.today_paper?.realized_usdt_sum ?? 0) >= 0 ? '+' : '-'}$${Math.abs(parseFloat(data?.today_paper?.realized_usdt_sum ?? 0)).toFixed(2)}`}
+                  meta={`${data?.today_paper?.wins ?? 0}W / ${data?.today_paper?.losses ?? 0}L · ${data?.today_paper?.closed_count ?? 0} closed · ${(parseFloat(data?.today_paper?.leveraged_pnl_sum ?? 0)).toFixed(2)}% lev`}
+                  type={parseFloat(data?.today_paper?.realized_usdt_sum ?? 0) >= 0 ? 'bull' : 'bear'}
+                  badgeText="Paper"
+                  icon={STAT_ICONS.paper}
+                />
+
+                <StatCard
                   title="Live Exchange Asset"
                   value={
                     balances.live?.available
@@ -660,6 +679,14 @@ export const App = () => {
                   addToast={addToast}
                   onOpenSettings={handleOpenSettings}
                 />
+              </div>
+            )}
+
+            {activeView === 'signals' && (
+              <div className="tab-content-smooth">
+                <ErrorBoundary fallbackTitle="Signal watch rendering error caught safely.">
+                  <SignalsHub settingsToken={settingsToken} addToast={addToast} />
+                </ErrorBoundary>
               </div>
             )}
 

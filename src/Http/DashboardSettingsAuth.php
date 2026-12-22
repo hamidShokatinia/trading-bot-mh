@@ -6,7 +6,12 @@ namespace TradingBot\Http;
 
 final class DashboardSettingsAuth
 {
-    private const TTL_SECONDS = 43200;
+    public const TTL_SECONDS = 43200;
+
+    public function ttlSeconds(): int
+    {
+        return self::TTL_SECONDS;
+    }
 
     public function isConfigured(string $settingPass): bool
     {

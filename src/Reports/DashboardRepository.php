@@ -158,9 +158,12 @@ SQL;
                 $netPnl = $totalFees;
             }
 
-            $closeReason = $row['result'] !== null && $row['result'] !== ''
-                ? (string) $row['result']
-                : ((string) ($row['status'] ?? 'MANUAL'));
+            $closeReason = (string) ($row['status'] ?? '');
+            if ($closeReason === '' || $closeReason === 'OPEN') {
+                $closeReason = $row['result'] !== null && $row['result'] !== ''
+                    ? (string) $row['result']
+                    : 'MANUAL';
+            }
 
             $openedAt = (string) ($row['created_at'] ?? '');
             $closedAt = $row['closed_at'] !== null ? (string) $row['closed_at'] : null;

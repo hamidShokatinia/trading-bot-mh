@@ -184,7 +184,7 @@ export const Navbar = React.memo(({
   const modeBadgeLabel = isLive
     ? (meta.paper_enabled ? 'LIVE + PAPER' : 'LIVE TRADING')
     : (isLiveAssetOnly ? 'PAPER + LIVE READY' : 'PAPER TRADING (LIVE DISABLED)');
-  const version = (meta.version ? String(meta.version).replace(/-react$/, '') : '3.7.0');
+  const version = (meta.version ? String(meta.version).replace(/-react$/, '') : '3.8.0');
   const [theme, setTheme] = useState(getInitialTheme);
 
   const applyTheme = useCallback((next) => {

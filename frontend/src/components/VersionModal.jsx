@@ -12,9 +12,22 @@ export const VersionModal = ({ isOpen, onClose }) => {
 
   if (!isOpen) return null;
 
-  const currentVer = versionData?.version || '3.7.0-react';
-  const buildDate = versionData?.build || '2026.12.20';
+  const currentVer = versionData?.version || '3.8.0-react';
+  const buildDate = versionData?.build || '2026.12.22';
   const changelog = versionData?.changelog || [
+    {
+      version: '3.8.0',
+      date: '2026-12-22',
+      title: 'Monitor Restore, Paired Live/Paper Closes, Signal Watch & Auto Version',
+      features: [
+        'Restored PositionMonitor transportMode so cron follow, TP/SL, and live/paper reconcile run again',
+        'Mirrored paper twins now stay open until the live pair closes, then exit at the live price with matching status and funding',
+        'Normalized Toobit trading-stop quantity for XAU and other contract-sized symbols',
+        'Regrouped dashboard configs, aligned unlock TTL to 12 hours, and restricted CORS to the dashboard origin',
+        'Unified Telegram open/SO/close copy and added a paper-only Telegram user-account signal watcher with dashboard watchlist',
+        'App version now auto-increments on every push to main and stays in sync across VERSION, API, and dashboard fallbacks'
+      ]
+    },
     {
       version: '3.7.0',
       date: '2026-12-20',

@@ -245,7 +245,7 @@ final class DashboardSettingsHandler
         $this->respond(200, [
             'ok' => true,
             'settings_token' => $token,
-            'expires_in' => 1800,
+            'expires_in' => $this->auth->ttlSeconds(),
         ]);
     }
 

@@ -70,6 +70,10 @@ final class PositionManager
                 continue;
             }
 
+            if ($this->holdsMirroredPaperUntilLiveClose($position)) {
+                continue;
+            }
+
             $priceChange = $this->pnl->priceChangePercent($position->side, $position->entryPrice, $candle->close);
             $leveraged = $this->pnl->leveragedPercent($position->side, $position->entryPrice, $candle->close, $position->leverage);
             $this->positions->updatePrice($position->id, $candle->close, $priceChange, $leveraged);
@@ -149,6 +153,10 @@ final class PositionManager
         );
 
         if ($hit === null) {
+            return $fresh;
+        }
+
+        if ($this->holdsMirroredPaperUntilLiveClose($fresh)) {
             return $fresh;
         }
 
@@ -581,6 +589,27 @@ final class PositionManager
         }
 
         return $this->positions->find($position->id) ?? $position->with(['stopLoss' => $next]);
+    }
+
+    public function holdsMirroredPaperUntilLiveClose(Position $position): bool
+    {
+        if ($position->isExchangeLive() || $position->strategySlug !== 'martingale' || $this->martingaleCycles === null) {
+            return false;
+        }
+
+        $cycle = $this->martingaleCycles->findActiveByPositionId($position->id);
+        if ($cycle === null) {
+            return false;
+        }
+
+        $liveCycleId = trim((string) ($cycle->contextData['mirrored_from_live_cycle_id'] ?? ''));
+        if ($liveCycleId === '') {
+            return false;
+        }
+
+        $liveCycle = $this->martingaleCycles->findByCycleId($liveCycleId);
+
+        return $liveCycle !== null && $liveCycle->isActive();
     }
 
     private function isStopLossArmed(Position $position): bool

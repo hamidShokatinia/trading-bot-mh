@@ -164,6 +164,16 @@ final class DashboardHandler
             return;
         }
 
+        if ($this->positionManager->holdsMirroredPaperUntilLiveClose($position)) {
+            http_response_code(409);
+            echo json_encode([
+                'error' => 'paired_paper_held',
+                'message' => 'This paper twin stays open until its live pair closes. Close the live position instead.',
+            ], JSON_UNESCAPED_UNICODE);
+
+            return;
+        }
+
         try {
             $mark = (float) $position->currentPrice;
             if ($mark <= 0.0) {

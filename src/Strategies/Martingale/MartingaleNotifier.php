@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace TradingBot\Strategies\Martingale;
 
 use TradingBot\Notifications\NotificationService;
-use TradingBot\Support\Format;
+use TradingBot\Notifications\TelegramEventLayout;
 use TradingBot\Support\Logger;
+use TradingBot\Trading\Position;
 use Throwable;
 
 /**
- * Formats and threads Martingale DCA cycle notifications via Telegram (Specification Section 9).
+ * Formats and threads Martingale DCA cycle notifications via Telegram.
  */
 final class MartingaleNotifier
 {
@@ -25,19 +26,24 @@ final class MartingaleNotifier
         $breakEven = MartingaleMath::breakEvenPrice($cycle->side, $entryPrice, $quantity);
         $estRoundTripFee = abs(\TradingBot\Trading\ToobitFuturesCostModel::standard()->openFeeUsdt($entryPrice * $quantity)) * 2.0;
 
-        return "🚀 MARTINGALE BASE ORDER OPENED [" . $this->bookBadge($cycle) . "]\n\n"
-            . '💰 ' . $this->e($cycle->symbol) . ' ' . $this->e($cycle->side) . ' ' . $cycle->leverage() . "x\n"
-            . '📌 Cycle: ' . $this->e($cycle->cycleId) . "\n"
-            . '📊 Entry Price: ' . $this->e(Format::price($entryPrice)) . "\n"
-            . '⚖️ Break-Even Price: ' . $this->e(Format::price($breakEven)) . "\n"
-            . '💸 Est. Round-Trip Fees: ' . $this->e(Format::number($estRoundTripFee, 4)) . " USDT\n"
-            . '📦 Quantity: ' . $this->e($this->qty($quantity)) . "\n"
-            . '🎯 Initial Take Profit: ' . $this->e(Format::price((float) $cycle->currentTakeProfit))
-            . ' (' . $this->e(Format::number($cycle->takeProfitPct, 2)) . "%)\n"
-            . '🛑 Cycle Stop Loss: ' . $this->e(Format::price((float) $cycle->cycleStopLossPrice))
-            . ' (after ' . $cycle->maxSafetyOrders . " SOs)\n"
-            . '💼 Base Margin: ' . $this->e(Format::number($cycle->baseOrderSize, 2))
-            . ' USDT / Max Budget: ' . $this->e(Format::number($cycle->maxCycleAllocation, 2)) . ' USDT';
+        return TelegramEventLayout::render([
+            'book' => $this->book($cycle),
+            'event' => 'MARTINGALE BASE ORDER OPENED',
+            'symbol' => $cycle->symbol,
+            'side' => $cycle->side,
+            'leverage' => $cycle->leverage(),
+            'cycle_id' => $cycle->cycleId,
+            'strategy' => 'Martingale DCA',
+            'entry' => $entryPrice,
+            'avg_entry' => $entryPrice,
+            'break_even' => $breakEven,
+            'take_profit' => (float) $cycle->currentTakeProfit,
+            'stop_loss' => (float) $cycle->cycleStopLossPrice,
+            'quantity' => $quantity,
+            'margin' => $cycle->baseOrderSize,
+            'fees' => $estRoundTripFee,
+            'note' => 'Max budget ' . number_format($cycle->maxCycleAllocation, 2, '.', '') . ' USDT',
+        ]);
     }
 
     public function formatSafetyOrderFilled(
@@ -47,39 +53,80 @@ final class MartingaleNotifier
     ): string {
         $breakEven = MartingaleMath::breakEvenPrice($cycle->side, $cycle->weightedAvgPrice, $cycle->totalQuantity);
 
-        return "🔄 MARTINGALE SAFETY ORDER FILLED [" . $this->bookBadge($cycle) . "]\n\n"
-            . '💰 ' . $this->e($cycle->symbol) . ' ' . $this->e($cycle->side) . ' ' . $cycle->leverage() . "x\n"
-            . '📌 Cycle: ' . $this->e($cycle->cycleId) . "\n"
-            . '🪜 Step: ' . $cycle->step . ' of ' . $cycle->maxSafetyOrders . "\n"
-            . '📊 Fill Price: ' . $this->e(Format::price($fillPrice)) . "\n"
-            . '📦 Fill Quantity: ' . $this->e($this->qty($fillQty)) . "\n"
-            . '🎯 New Weighted Avg Entry: ' . $this->e(Format::price($cycle->weightedAvgPrice)) . "\n"
-            . '⚖️ Break-Even Price: ' . $this->e(Format::price($breakEven)) . "\n"
-            . '💵 New Take Profit: ' . $this->e(Format::price((float) $cycle->currentTakeProfit)) . "\n"
-            . '💼 Total Allocated Margin: ' . $this->e(Format::number($cycle->allocatedMargin, 2))
-            . ' USDT / ' . $this->e(Format::number($cycle->maxCycleAllocation, 2)) . ' USDT';
+        return TelegramEventLayout::render([
+            'book' => $this->book($cycle),
+            'event' => 'MARTINGALE SAFETY ORDER FILLED',
+            'symbol' => $cycle->symbol,
+            'side' => $cycle->side,
+            'leverage' => $cycle->leverage(),
+            'cycle_id' => $cycle->cycleId,
+            'step' => $cycle->step . '/' . $cycle->maxSafetyOrders,
+            'strategy' => 'Martingale DCA',
+            'entry' => $fillPrice,
+            'avg_entry' => $cycle->weightedAvgPrice,
+            'break_even' => $breakEven,
+            'take_profit' => (float) $cycle->currentTakeProfit,
+            'stop_loss' => (float) $cycle->cycleStopLossPrice,
+            'quantity' => $fillQty,
+            'margin' => $cycle->allocatedMargin,
+        ]);
     }
 
     public function formatTakeProfitHit(MartingaleCycle $cycle, float $exitPrice): string
     {
-        return "🎯 MARTINGALE TAKE PROFIT HIT [" . $this->bookBadge($cycle) . "]\n\n"
-            . '💰 ' . $this->e($cycle->symbol) . ' ' . $this->e($cycle->side) . ' ' . $cycle->leverage() . "x\n"
-            . '📌 Cycle: ' . $this->e($cycle->cycleId) . ' (Step ' . $cycle->step . '/' . $cycle->maxSafetyOrders . ")\n"
-            . '🎯 Weighted Avg Entry: ' . $this->e(Format::price($cycle->weightedAvgPrice)) . "\n"
-            . '💵 Exit Price: ' . $this->e(Format::price($exitPrice)) . "\n"
-            . '📦 Total Quantity: ' . $this->e($this->qty($cycle->totalQuantity)) . "\n"
-            . '⏱ Cycle Completed: WIN';
+        return $this->formatClose($cycle, $exitPrice, Position::TP_HIT);
     }
 
     public function formatCycleStopLossHit(MartingaleCycle $cycle, float $exitPrice): string
     {
-        return "🛑 MARTINGALE CYCLE STOP LOSS HIT [" . $this->bookBadge($cycle) . "]\n\n"
-            . '💰 ' . $this->e($cycle->symbol) . ' ' . $this->e($cycle->side) . ' ' . $cycle->leverage() . "x\n"
-            . '📌 Cycle: ' . $this->e($cycle->cycleId) . "\n"
-            . '🪜 Steps Executed: ' . $cycle->step . ' of ' . $cycle->maxSafetyOrders . " (Exhausted)\n"
-            . '🎯 Weighted Avg Entry: ' . $this->e(Format::price($cycle->weightedAvgPrice)) . "\n"
-            . '💵 Exit Price: ' . $this->e(Format::price($exitPrice)) . "\n"
-            . '⚠️ Cycle Terminated on Hard SL';
+        return $this->formatClose($cycle, $exitPrice, Position::SL_HIT);
+    }
+
+    public function formatClose(
+        MartingaleCycle $cycle,
+        float $exitPrice,
+        string $status,
+        ?Position $position = null,
+        ?string $title = null
+    ): string {
+        $event = $title !== null && trim($title) !== ''
+            ? trim($title)
+            : match ($status) {
+                Position::TP_HIT => 'MARTINGALE TAKE PROFIT HIT',
+                Position::SL_HIT => 'MARTINGALE CYCLE STOP LOSS HIT',
+                Position::CLOSED_BY_USER => 'MARTINGALE CLOSED BY USER',
+                default => 'MARTINGALE POSITION CLOSED',
+            };
+
+        $result = match ($status) {
+            Position::TP_HIT => 'WIN',
+            Position::SL_HIT => 'LOSS',
+            default => (string) ($position?->result ?? $status),
+        };
+
+        return TelegramEventLayout::render([
+            'book' => $this->book($cycle),
+            'event' => $event,
+            'symbol' => $cycle->symbol,
+            'side' => $cycle->side,
+            'leverage' => $cycle->leverage(),
+            'cycle_id' => $cycle->cycleId,
+            'step' => $cycle->step . '/' . $cycle->maxSafetyOrders,
+            'position_id' => $position?->id,
+            'strategy' => 'Martingale DCA',
+            'avg_entry' => $cycle->weightedAvgPrice,
+            'exit' => $exitPrice,
+            'take_profit' => (float) $cycle->currentTakeProfit,
+            'stop_loss' => (float) $cycle->cycleStopLossPrice,
+            'quantity' => $cycle->totalQuantity,
+            'margin' => $cycle->allocatedMargin,
+            'fees' => $position !== null
+                ? abs((float) ($position->openFee ?? 0.0)) + abs((float) ($position->closeFee ?? 0.0))
+                : null,
+            'pnl_percent' => $position?->leveragedPnlPercent,
+            'pnl_usdt' => $position?->realizedPnlUsdt ?? $position?->positionPnlUsdt,
+            'result' => $result,
+        ]);
     }
 
     public function sendBaseOrder(MartingaleCycle $cycle, float $entryPrice, float $quantity): ?int
@@ -101,23 +148,27 @@ final class MartingaleNotifier
 
     public function sendSafetyOrder(MartingaleCycle $cycle, float $fillPrice, float $fillQty): ?int
     {
-        $text = $this->formatSafetyOrderFilled($cycle, $fillPrice, $fillQty);
-
-        return $this->sendThreaded($cycle, $text);
+        return $this->sendThreaded($cycle, $this->formatSafetyOrderFilled($cycle, $fillPrice, $fillQty));
     }
 
     public function sendTakeProfitHit(MartingaleCycle $cycle, float $exitPrice): ?int
     {
-        $text = $this->formatTakeProfitHit($cycle, $exitPrice);
-
-        return $this->sendThreaded($cycle, $text);
+        return $this->sendThreaded($cycle, $this->formatTakeProfitHit($cycle, $exitPrice));
     }
 
     public function sendCycleStopLossHit(MartingaleCycle $cycle, float $exitPrice): ?int
     {
-        $text = $this->formatCycleStopLossHit($cycle, $exitPrice);
+        return $this->sendThreaded($cycle, $this->formatCycleStopLossHit($cycle, $exitPrice));
+    }
 
-        return $this->sendThreaded($cycle, $text);
+    public function sendClose(
+        MartingaleCycle $cycle,
+        float $exitPrice,
+        string $status,
+        ?Position $position = null,
+        ?string $title = null
+    ): ?int {
+        return $this->sendThreaded($cycle, $this->formatClose($cycle, $exitPrice, $status, $position, $title));
     }
 
     public function sendThreaded(MartingaleCycle $cycle, string $text): ?int
@@ -140,25 +191,8 @@ final class MartingaleNotifier
         }
     }
 
-    private function bookBadge(MartingaleCycle $cycle): string
+    private function book(MartingaleCycle $cycle): string
     {
-        return strtolower($cycle->mode) === 'live' ? '🔴 LIVE' : '🔵 PAPER';
-    }
-
-    private function qty(float $quantity): string
-    {
-        $formatted = number_format($quantity, 8, '.', '');
-        $formatted = rtrim(rtrim($formatted, '0'), '.');
-
-        return $formatted === '' || $formatted === '-0' ? '0' : $formatted;
-    }
-
-    private function e(string $value): string
-    {
-        return str_replace(
-            ['&', '<', '>', '"'],
-            ['&amp;', '&lt;', '&gt;', '&quot;'],
-            $value
-        );
+        return strtolower($cycle->mode) === 'live' ? 'LIVE' : 'PAPER';
     }
 }

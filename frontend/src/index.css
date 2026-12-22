@@ -1911,6 +1911,40 @@ body {
   }
 }
 
+.signals-hub { display: flex; flex-direction: column; gap: 1rem; }
+.signals-hero, .signals-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 1rem 1.1rem;
+}
+.signals-hero { display: flex; justify-content: space-between; gap: 1rem; align-items: center; }
+.signals-hero h2, .signals-card h3 { margin: 0 0 0.35rem; }
+.signals-hero p, .signals-muted { color: #94a3b8; font-size: 0.85rem; }
+.signals-error { color: #fb7185; }
+.signals-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.signals-form { display: flex; flex-direction: column; gap: 0.5rem; }
+.signals-form-inline { flex-direction: row; }
+.signals-form input {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: inherit;
+  border-radius: 10px;
+  padding: 0.55rem 0.7rem;
+}
+.signals-row, .signals-message {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0;
+  border-top: 1px solid var(--border-row);
+}
+.signals-row-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.signals-message { flex-direction: column; }
+@media (max-width: 900px) {
+  .signals-grid, .signals-hero, .signals-form-inline, .signals-row { grid-template-columns: 1fr; flex-direction: column; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

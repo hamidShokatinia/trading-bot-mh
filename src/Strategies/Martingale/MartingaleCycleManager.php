@@ -614,6 +614,11 @@ final class MartingaleCycleManager
             }
         }
 
+        // Mirrored paper stays open until the live twin closes.
+        if ($pairedLiveActive) {
+            return ['cycle' => $cycle, 'safety_order' => $safetyFilled, 'closed' => false];
+        }
+
         // Check TP / Exhausted SL on latest closed candle price
         $markPrice = $latestClosed->close;
         $exitStatus = $this->evaluateCycleExitHit($cycle, $markPrice);
@@ -905,16 +910,7 @@ final class MartingaleCycleManager
             'context_data' => $context,
         ]);
 
-        if ($customNoticeTitle !== null) {
-            $this->notifier->sendThreaded(
-                $completed,
-                $customNoticeTitle . "\n\n" . $this->notifier->formatTakeProfitHit($completed, $exitPrice)
-            );
-        } elseif ($closeStatus === Position::SL_HIT) {
-            $this->notifier->sendCycleStopLossHit($completed, $exitPrice);
-        } else {
-            $this->notifier->sendTakeProfitHit($completed, $exitPrice);
-        }
+        $this->notifier->sendClose($completed, $exitPrice, $closeStatus, $position, $customNoticeTitle);
 
         $this->logger->event('Martingale cycle completed', [
             'cycle_id' => $completed->cycleId,
@@ -922,9 +918,14 @@ final class MartingaleCycleManager
             'symbol' => $completed->symbol,
             'step' => $completed->step,
             'status' => $closeStatus,
+            'close_reason' => $closeStatus,
             'exit_price' => $exitPrice,
             'leveraged_pnl_percent' => $position->leveragedPnlPercent,
         ]);
+
+        if (strtolower($completed->mode) === 'live') {
+            $this->closeMirroredPaperTwin($completed, $position, $closeStatus, $exitPrice);
+        }
 
         return $completed;
     }
@@ -943,7 +944,13 @@ final class MartingaleCycleManager
             return null;
         }
 
-        return $this->completeCycleFromClosedPosition($cycle, $position, time(), $customTitle);
+        $completed = $this->completeCycleFromClosedPosition($cycle, $position, time(), $customTitle);
+        if (strtolower($cycle->mode) === 'live') {
+            $exit = (float) ($position->closePrice ?? $position->currentPrice);
+            $this->closeMirroredPaperTwin($completed, $position, (string) ($position->status ?? Position::CLOSED), $exit);
+        }
+
+        return $completed;
     }
 
     /**
@@ -963,6 +970,9 @@ final class MartingaleCycleManager
         $openPositionsByCycleId = [];
 
         foreach ($activeCycles as $cycle) {
+            if ($this->holdsMirroredPaper($cycle)) {
+                continue;
+            }
             $pos = $cycle->activePositionId !== null ? $this->positions->find($cycle->activePositionId) : null;
             if ($pos === null || !$pos->isOpen()) {
                 continue;
@@ -1030,6 +1040,87 @@ final class MartingaleCycleManager
         }
 
         return $closedCount;
+    }
+
+    public function holdsMirroredPaper(MartingaleCycle $cycle): bool
+    {
+        if (strtolower($cycle->mode) !== 'paper') {
+            return false;
+        }
+
+        $liveCycleId = trim((string) ($cycle->contextData['mirrored_from_live_cycle_id'] ?? ''));
+        if ($liveCycleId === '') {
+            return false;
+        }
+
+        $liveCycle = $this->cycles->findByCycleId($liveCycleId);
+
+        return $liveCycle !== null && $liveCycle->isActive();
+    }
+
+    public function holdsMirroredPaperPosition(Position $position): bool
+    {
+        if ($position->isExchangeLive() || $position->strategySlug !== 'martingale') {
+            return false;
+        }
+
+        $cycle = $this->cycles->findActiveByPositionId($position->id);
+
+        return $cycle !== null && $this->holdsMirroredPaper($cycle);
+    }
+
+    private function closeMirroredPaperTwin(
+        MartingaleCycle $liveCycle,
+        Position $livePosition,
+        string $closeStatus,
+        float $exitPrice
+    ): void {
+        $paperCycleId = trim((string) ($liveCycle->contextData['mirrored_paper_cycle_id'] ?? ''));
+        if ($paperCycleId === '') {
+            return;
+        }
+
+        try {
+            $paperCycle = $this->cycles->findByCycleId($paperCycleId);
+            if ($paperCycle === null || !$paperCycle->isActive()) {
+                return;
+            }
+
+            $paperPos = $paperCycle->activePositionId !== null
+                ? $this->positions->find($paperCycle->activePositionId)
+                : null;
+            if ($paperPos === null || !$paperPos->isOpen()) {
+                $this->completeCycleFromClosedPosition($paperCycle, $paperPos, time());
+
+                return;
+            }
+
+            $fundingEnabled = (bool) $this->config->get('trading.enable_funding', false);
+            if ($fundingEnabled && $livePosition->fundingFee !== null) {
+                $paperPos = $paperPos->with(['fundingFee' => $livePosition->fundingFee]);
+            }
+
+            $status = in_array($closeStatus, [Position::TP_HIT, Position::SL_HIT, Position::CLOSED, Position::CLOSED_BY_USER], true)
+                ? $closeStatus
+                : Position::CLOSED;
+            $closedPaper = $this->positionManager->close($paperPos, $status, $exitPrice > 0.0 ? $exitPrice : null);
+            $this->completeCycleFromClosedPosition($paperCycle, $closedPaper, time());
+            $this->logger->event('Martingale paper twin closed with live', [
+                'book' => 'paper',
+                'live_cycle_id' => $liveCycle->cycleId,
+                'paper_cycle_id' => $paperCycle->cycleId,
+                'live_position_id' => $livePosition->id,
+                'paper_position_id' => $closedPaper->id,
+                'status' => $closedPaper->status,
+                'close_reason' => $status,
+                'exit_price' => $closedPaper->closePrice,
+            ]);
+        } catch (Throwable $exception) {
+            $this->logger->exception('Failed to close mirrored paper twin', $exception, [
+                'live_cycle_id' => $liveCycle->cycleId,
+                'paper_cycle_id' => $paperCycleId,
+            ]);
+        }
     }
 
     private function shouldMirrorLiveToPaper(): bool
@@ -1145,6 +1236,19 @@ final class MartingaleCycleManager
                 ]),
             ]);
 
+            $paperMsgId = $this->notifier->sendThreaded(
+                $liveCycle,
+                $this->notifier->formatBaseOrderOpened($paperCycle, $fillPrice, $quantity)
+            );
+            if ($paperMsgId !== null) {
+                $this->positions->setTelegramMessageId($paperPosition->id, $paperMsgId);
+                $this->cycles->update($paperCycle->id, [
+                    'context_data' => array_merge($paperCycle->contextData, [
+                        'telegram_message_id' => $liveCycle->telegramMessageId() ?? $paperMsgId,
+                    ]),
+                ]);
+            }
+
             $this->logger->event('Martingale live cycle mirrored to paper', [
                 'book' => 'paper',
                 'live_cycle_id' => $liveCycle->cycleId,
@@ -1238,6 +1342,12 @@ final class MartingaleCycleManager
                 'last_step_candle_time' => $candleTime,
             ]);
 
+            $updatedPaper = $this->cycles->findByCycleId($paperCycle->cycleId) ?? $paperCycle;
+            $this->notifier->sendThreaded(
+                $liveCycle,
+                $this->notifier->formatSafetyOrderFilled($updatedPaper, $fillPrice, $fillQty)
+            );
+
             $this->logger->event('Martingale live safety order mirrored to paper', [
                 'book' => 'paper',
                 'live_cycle_id' => $liveCycle->cycleId,
@@ -1289,17 +1399,17 @@ final class MartingaleCycleManager
             'context_data' => $context,
         ]);
 
+        if (strtolower($completed->mode) === 'live' && $position !== null && !$position->isOpen()) {
+            $this->closeMirroredPaperTwin(
+                $completed,
+                $position,
+                (string) ($position->status ?? $closeStatus),
+                $closePrice
+            );
+        }
+
         if ($position !== null && !$position->isOpen()) {
-            if ($customTitle !== null) {
-                $this->notifier->sendThreaded(
-                    $completed,
-                    $customTitle . "\n\n" . $this->notifier->formatTakeProfitHit($completed, $closePrice)
-                );
-            } elseif ($closeStatus === Position::SL_HIT) {
-                $this->notifier->sendCycleStopLossHit($completed, $closePrice);
-            } elseif ($closeStatus === Position::TP_HIT) {
-                $this->notifier->sendTakeProfitHit($completed, $closePrice);
-            }
+            $this->notifier->sendClose($completed, $closePrice, $closeStatus, $position, $customTitle);
         }
 
         return $completed;

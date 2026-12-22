@@ -192,6 +192,30 @@ final class PositionMonitor
         return $budget;
     }
 
+    /**
+     * Resolve how open positions for a book are followed: websocket, HTTP poll, or none.
+     *
+     * WS wins when enabled, matching cron/position_monitor.php budget selection.
+     *
+     * @return 'ws'|'poll'|'off'
+     */
+    private function transportMode(TradingProfile $profile): string
+    {
+        if (!$profile->enabled) {
+            return 'off';
+        }
+
+        if ($profile->openPositionWsEnabled) {
+            return 'ws';
+        }
+
+        if ($profile->openPositionPollEnabled) {
+            return 'poll';
+        }
+
+        return 'off';
+    }
+
     private function positionBookKey(Position $position): string
     {
         return $position->isExchangeLive() ? 'live' : 'paper';
@@ -793,6 +817,7 @@ final class PositionMonitor
         }
 
         if ($updated->isOpen()
+            && !($this->martingale !== null && $this->martingale->holdsMirroredPaperPosition($updated))
             && $this->risk->shouldHarvestOpenOnProfitCap($updated, $marketPrice, $this->pnl, $openUnrealized)
         ) {
             $gross = $this->pnl->grossLeveragedPercent($updated->side, $updated->entryPrice, $marketPrice, $updated->leverage);
@@ -1197,6 +1222,7 @@ final class PositionMonitor
         }
 
         if ($updated->isOpen()
+            && !($this->martingale !== null && $this->martingale->holdsMirroredPaperPosition($updated))
             && $this->risk->shouldHarvestOpenOnProfitCap($updated, $marketPrice, $this->pnl, $openUnrealized)
         ) {
             $gross = $this->pnl->grossLeveragedPercent($updated->side, $updated->entryPrice, $marketPrice, $updated->leverage);

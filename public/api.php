@@ -2,12 +2,37 @@
 
 declare(strict_types=1);
 
-// CORS for local development (e.g. Vite dev server on localhost:3000)
-$origin = $_SERVER['HTTP_ORIGIN'] ?? '*';
-header("Access-Control-Allow-Origin: $origin");
+$origin = trim((string) ($_SERVER['HTTP_ORIGIN'] ?? ''));
+$host = strtolower(trim((string) ($_SERVER['HTTP_HOST'] ?? '')));
+$allowedOrigins = [
+    'https://shokatinia.ir',
+    'http://shokatinia.ir',
+    'https://www.shokatinia.ir',
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'http://localhost:8000',
+    'http://127.0.0.1:8000',
+];
+if ($host !== '') {
+    $allowedOrigins[] = 'https://' . $host;
+    $allowedOrigins[] = 'http://' . $host;
+}
+$extraOrigins = trim((string) (getenv('DASHBOARD_ALLOWED_ORIGINS') ?: ''));
+if ($extraOrigins !== '') {
+    foreach (explode(',', $extraOrigins) as $extra) {
+        $extra = trim($extra);
+        if ($extra !== '') {
+            $allowedOrigins[] = $extra;
+        }
+    }
+}
+if ($origin !== '' && in_array($origin, $allowedOrigins, true)) {
+    header("Access-Control-Allow-Origin: $origin");
+    header('Access-Control-Allow-Credentials: true');
+    header('Vary: Origin');
+}
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, X-Dashboard-Token, X-Settings-Token, X-Dashboard-Settings-Token, Authorization');
-header('Access-Control-Allow-Credentials: true');
 header('Content-Type: application/json; charset=utf-8');
 
 if (strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
@@ -37,13 +62,14 @@ try {
     }
 
     $endpoint = strtolower(trim((string) ($_GET['endpoint'] ?? $_GET['action'] ?? 'state')));
+    $appVersion = \TradingBot\Support\AppVersion::current();
 
     switch ($endpoint) {
         case 'state':
             $payload = $handler->buildPayload();
-            $payload['meta']['version'] = '3.7.0';
-            $payload['meta']['build_date'] = '2026-12-20';
-            $payload['meta']['changelog_count'] = 18;
+            $payload['meta']['version'] = $appVersion['version'];
+            $payload['meta']['build_date'] = $appVersion['build_date'];
+            $payload['meta']['changelog_count'] = 19;
             echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             break;
 
@@ -70,6 +96,19 @@ try {
         case 'settings_save':
             $_GET['action'] = 'save';
             $app->services()->dashboardSettingsHandler()->handle();
+            break;
+
+        case 'signals_state':
+        case 'signals_save_credentials':
+        case 'signals_login_start':
+        case 'signals_login_code':
+        case 'signals_login_2fa':
+        case 'signals_logout':
+        case 'signals_channel_add':
+        case 'signals_channel_status':
+        case 'signals_refresh':
+            $_GET['signals_action'] = substr($endpoint, strlen('signals_'));
+            $app->services()->dashboardSignalsHandler()->handle();
             break;
 
         case 'close_position':
@@ -131,11 +170,24 @@ try {
 
         case 'version':
             echo json_encode([
-                'version' => '3.7.0-react',
-                'build' => '2026.12.20',
+                'version' => $appVersion['version'] . '-react',
+                'build' => $appVersion['build_dotted'],
                 'engine' => 'PHP 8.1+ & React 18',
-                'phase' => 'Live & Paper Parity & Demo Removal',
+                'phase' => 'Paired Closes, Signal Watch & Auto Version',
                 'changelog' => [
+                    [
+                        'version' => '3.8.0',
+                        'date' => '2026-12-22',
+                        'title' => 'Monitor Restore, Paired Live/Paper Closes, Signal Watch & Auto Version',
+                        'features' => [
+                            'Restored PositionMonitor transportMode so cron follow, TP/SL, and live/paper reconcile run again',
+                            'Mirrored paper twins now stay open until the live pair closes, then exit at the live price with matching status and funding',
+                            'Normalized Toobit trading-stop quantity for XAU and other contract-sized symbols',
+                            'Regrouped dashboard configs, aligned unlock TTL to 12 hours, and restricted CORS to the dashboard origin',
+                            'Unified Telegram open/SO/close copy and added a paper-only Telegram user-account signal watcher with dashboard watchlist',
+                            'App version now auto-increments on every push to main and stays in sync across VERSION, API, and dashboard fallbacks'
+                        ]
+                    ],
                     [
                         'version' => '3.7.0',
                         'date' => '2026-12-20',
@@ -325,7 +377,7 @@ try {
             echo json_encode([
                 'status' => 'ok',
                 'app' => 'trading-bot',
-                'version' => '3.7.0-react',
+                'version' => $appVersion['version'] . '-react',
                 'env' => (string) $config->get('app.env', 'production'),
                 'time' => \TradingBot\Support\AppTime::now(),
                 'trading_mode' => (string) $config->get('trading.mode', 'paper'),

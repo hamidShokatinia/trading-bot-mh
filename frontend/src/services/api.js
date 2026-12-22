@@ -236,11 +236,24 @@ export const api = {
       return await response.json();
     } catch (_e) {
       return {
-        version: '3.7.0-react',
-        build: '2026.12.20',
+        version: '3.8.0-react',
+        build: '2026.12.22',
         engine: 'PHP 8.1+ & React 18',
         phase: 'Live & Paper Parity & Demo Removal',
         changelog: [
+          {
+            version: '3.8.0',
+            date: '2026-12-22',
+            title: 'Monitor Restore, Paired Live/Paper Closes, Signal Watch & Auto Version',
+            features: [
+              'Restored PositionMonitor transportMode so cron follow, TP/SL, and live/paper reconcile run again',
+              'Mirrored paper twins now stay open until the live pair closes, then exit at the live price with matching status and funding',
+              'Normalized Toobit trading-stop quantity for XAU and other contract-sized symbols',
+              'Regrouped dashboard configs, aligned unlock TTL to 12 hours, and restricted CORS to the dashboard origin',
+              'Unified Telegram open/SO/close copy and added a paper-only Telegram user-account signal watcher with dashboard watchlist',
+              'App version now auto-increments on every push to main and stays in sync across VERSION, API, and dashboard fallbacks'
+            ]
+          },
           {
             version: '3.7.0',
             date: '2026-12-20',
@@ -630,6 +643,70 @@ export const api = {
       isMock: true,
       message: `Strategy '${cleanSlug}' (${cleanBook.toUpperCase()}) is now ${enabled ? 'enabled' : 'disabled'}.`
     };
+  },
+
+  signalHeaders(settingsToken) {
+    const token = this.getToken();
+    return {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      ...(token ? { 'X-Dashboard-Token': token } : {}),
+      ...(settingsToken ? {
+        'X-Settings-Token': settingsToken,
+        'X-Dashboard-Settings-Token': settingsToken
+      } : {})
+    };
+  },
+
+  async signalRequest(endpoint, settingsToken, body = null) {
+    const token = this.getToken();
+    const query = `${API_BASE}/api.php?endpoint=${encodeURIComponent(endpoint)}${token ? `&token=${encodeURIComponent(token)}` : ''}`;
+    const response = await fetch(query, {
+      method: body ? 'POST' : 'GET',
+      headers: this.signalHeaders(settingsToken),
+      ...(body ? { body: JSON.stringify({ ...body, settings_token: settingsToken }) } : {})
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || data.error || `HTTP ${response.status}`);
+    }
+    return data;
+  },
+
+  fetchSignalsState(settingsToken) {
+    return this.signalRequest('signals_state', settingsToken);
+  },
+
+  saveSignalCredentials(settingsToken, apiId, apiHash) {
+    return this.signalRequest('signals_save_credentials', settingsToken, { api_id: apiId, api_hash: apiHash });
+  },
+
+  startSignalLogin(settingsToken, phone) {
+    return this.signalRequest('signals_login_start', settingsToken, { phone });
+  },
+
+  completeSignalLogin(settingsToken, code) {
+    return this.signalRequest('signals_login_code', settingsToken, { code });
+  },
+
+  completeSignal2fa(settingsToken, password) {
+    return this.signalRequest('signals_login_2fa', settingsToken, { password });
+  },
+
+  logoutSignals(settingsToken) {
+    return this.signalRequest('signals_logout', settingsToken, {});
+  },
+
+  addSignalChannel(settingsToken, username) {
+    return this.signalRequest('signals_channel_add', settingsToken, { username });
+  },
+
+  setSignalChannelStatus(settingsToken, id, status) {
+    return this.signalRequest('signals_channel_status', settingsToken, { id, status });
+  },
+
+  refreshSignals(settingsToken) {
+    return this.signalRequest('signals_refresh', settingsToken, {});
   },
 
   async clearStrategyHistory(slug, target = 'all', password = '') {

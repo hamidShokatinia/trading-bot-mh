@@ -1332,10 +1332,9 @@ tb_assert($pollRisk->profile('live')->cutLossEnabled === true, 'Live cut loss de
 
 $formatter = new SignalFormatter(100.0);
 $updateText = $formatter->update($wickHit, 2.0, 20.0, 300);
-tb_assert(str_contains($updateText, 'â†³ ðŸ“Š Update'), 'Telegram update uses new header');
+tb_assert(str_contains($updateText, 'POSITION UPDATE'), 'Telegram update uses unified header');
 tb_assert(str_contains($updateText, '$100.00'), 'Telegram update includes fixed size');
 tb_assert(str_contains($updateText, '+$20.00'), 'Telegram update includes dollar profit');
-tb_assert(str_contains($updateText, 'Market Price'), 'Telegram update includes market price');
 tb_assert(str_contains($updateText, 'Stop Loss'), 'Telegram update includes stop loss');
 tb_assert(str_contains($updateText, 'Take Profit'), 'Telegram update includes take profit');
 tb_assert(str_contains($updateText, 'Strategy: Martingale'), 'Telegram update includes strategy');
@@ -1350,7 +1349,7 @@ $openedText = $formatter->opened($first);
 tb_assert(str_contains($openedText, 'Strategy: V-Shape'), 'Telegram open includes strategy');
 tb_assert(!str_contains($openedText, 'Break-Even:'), 'Telegram open omits break-even line');
 tb_assert(!str_contains($openedText, 'Est. Fees'), 'Telegram open omits estimated fees line');
-tb_assert(str_contains($openedText, "\n\n\u{2501}\u{2501}\u{2501}\u{2501}\u{2501}\n"), 'Telegram open uses 5-bar divider');
+tb_assert(str_contains($openedText, '[PAPER]') || str_contains($openedText, '[LIVE]'), 'Telegram open includes book badge');
 $closedWinNearTp = new Position(
     99,
     'XRPUSDT',
@@ -1388,9 +1387,8 @@ $closedWinNearTp = new Position(
 $closedWinNearTpText = $formatter->close($closedWinNearTp);
 tb_assert(str_contains($closedWinNearTpText, 'TAKE PROFIT HIT'), 'CLOSED win near TP is labeled take profit');
 tb_assert(!str_contains($closedWinNearTpText, 'STOP LOSS HIT'), 'CLOSED win near TP is not labeled stop loss');
-tb_assert(str_contains($closedWinNearTpText, 'âœ… WIN'), 'CLOSED win near TP keeps WIN result');
-tb_assert(str_contains($closedWinNearTpText, "\nRealized P&L: "), 'Telegram close omits Gross suffix on Realized P&L');
-tb_assert(str_contains($closedWinNearTpText, "\nPosition P&L: "), 'Telegram close omits Net suffix on Position P&L');
+tb_assert(str_contains($closedWinNearTpText, 'WIN'), 'CLOSED win near TP keeps WIN result');
+tb_assert(str_contains($closedWinNearTpText, "\nProfit: "), 'Telegram close includes unified profit line');
 
 $ambiguousCandle = new Candle(1, 100, 120, 80, 110, 1000, 2);
 $resolver = new OhlcResolver();
@@ -3009,7 +3007,7 @@ $schema = GeminiInteractionsClient::tradeReviewSchema();
 tb_assert(($schema['properties']['decision']['enum'][0] ?? '') === 'APPROVE', 'Gemini schema includes APPROVE');
 
 $aiOpenedText = (new SignalFormatter(100.0))->opened($aiPosRepo->open()[0]);
-tb_assert(str_contains($aiOpenedText, 'AI:') || str_contains($aiOpenedText, 'ðŸ¤–'), 'Telegram open mentions AI when reviewed');
+tb_assert(str_contains($aiOpenedText, 'AI:'), 'Telegram open mentions AI when reviewed');
 
 $aiLogViewerRoot = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'trading-bot-ailog-' . uniqid('', true);
 $aiViewerLogs = $aiLogViewerRoot . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'logs';
@@ -3847,6 +3845,126 @@ $apiModels = $probeService->listApiModels($probePaper);
 tb_assert(count($apiModels['models']) === 2, 'listApiModels returns API models');
 tb_assert(($apiModels['configured_status']['grok']['available'] ?? false) === true, 'listApiModels marks configured grok available');
 tb_assert(($apiModels['configured_status']['opus']['available'] ?? false) === true, 'listApiModels marks configured opus available');
+
+tb_assert(method_exists(\TradingBot\Scan\PositionMonitor::class, 'transportMode'), 'PositionMonitor defines transportMode');
+$monitorRef = new ReflectionClass(\TradingBot\Scan\PositionMonitor::class);
+$monitor = $monitorRef->newInstanceWithoutConstructor();
+$transportMode = $monitorRef->getMethod('transportMode');
+$transportMode->setAccessible(true);
+$liveWsProfile = new \TradingBot\Trading\TradingProfile(
+    'live',
+    true,
+    ['BTCUSDT'],
+    10,
+    10,
+    75,
+    2.5,
+    1.4,
+    100.0,
+    'fixed_margin',
+    0.0,
+    0.0,
+    38.0,
+    1000.0,
+    true,
+    false,
+    [],
+    false,
+    0.0,
+    0.0,
+    false,
+    0.0,
+    false,
+    false,
+    1.0,
+    true,
+    3,
+    55,
+    true,
+    57
+);
+tb_assert($transportMode->invoke($monitor, $liveWsProfile) === 'ws', 'enabled WS profile uses ws transport');
+$paperPollProfile = new \TradingBot\Trading\TradingProfile(
+    'paper',
+    true,
+    ['BTCUSDT'],
+    10,
+    10,
+    75,
+    2.5,
+    1.4,
+    100.0,
+    'fixed_margin',
+    0.0,
+    0.0,
+    1000.0,
+    1000.0,
+    true,
+    false,
+    [],
+    false,
+    0.0,
+    0.0,
+    false,
+    0.0,
+    false,
+    false,
+    1.0,
+    true,
+    3,
+    55,
+    false,
+    57
+);
+tb_assert($transportMode->invoke($monitor, $paperPollProfile) === 'poll', 'poll-only profile uses poll transport');
+$disabledProfile = new \TradingBot\Trading\TradingProfile(
+    'live',
+    false,
+    ['BTCUSDT'],
+    10,
+    10,
+    75,
+    2.5,
+    1.4,
+    100.0,
+    'fixed_margin',
+    0.0,
+    0.0,
+    38.0,
+    1000.0,
+    true,
+    false,
+    []
+);
+tb_assert($transportMode->invoke($monitor, $disabledProfile) === 'off', 'disabled profile transport is off');
+$followBudget = $monitorRef->getMethod('followBudgetSeconds');
+$followBudget->setAccessible(true);
+tb_assert($followBudget->invoke($monitor, $liveWsProfile, $paperPollProfile) === 57, 'follow budget uses WS seconds without fatal');
+
+$appVersion = \TradingBot\Support\AppVersion::current(dirname(__DIR__));
+tb_assert(preg_match('/^\d+\.\d+\.\d+$/', $appVersion['version']) === 1, 'VERSION file exposes dotted app version');
+
+$parser = new \TradingBot\Telegram\TelegramSignalParser();
+$parsedLong = $parser->parse("BTCUSDT LONG\nEntry: 95000\nTP1: 96500\nSL: 94000");
+tb_assert(is_array($parsedLong) && $parsedLong['symbol'] === 'BTCUSDT' && $parsedLong['side'] === 'LONG', 'signal parser reads BTC long');
+tb_assert(($parsedLong['entry'] ?? null) === 95000.0 && ($parsedLong['take_profit'] ?? null) === 96500.0 && ($parsedLong['stop_loss'] ?? null) === 94000.0, 'signal parser reads entry/tp/sl');
+$parsedShort = $parser->parse('#ETH SHORT Entry 3500 TP 3400 SL 3600');
+tb_assert(is_array($parsedShort) && $parsedShort['symbol'] === 'ETHUSDT' && $parsedShort['side'] === 'SHORT', 'signal parser reads hashed short');
+tb_assert($parser->parse('gm everyone') === null, 'signal parser ignores non-signal chatter');
+
+tb_assert(method_exists(\TradingBot\Trading\PositionManager::class, 'holdsMirroredPaperUntilLiveClose'), 'PositionManager can hold mirrored paper until live close');
+tb_assert(method_exists(\TradingBot\Strategies\Martingale\MartingaleCycleManager::class, 'holdsMirroredPaper'), 'cycle manager can hold mirrored paper cycles');
+tb_assert(method_exists(\TradingBot\Trading\LiveExecutor::class, 'normalizeTradingStopQuantity'), 'LiveExecutor normalizes trading-stop quantity');
+tb_assert((new \TradingBot\Http\DashboardSettingsAuth())->ttlSeconds() === 43200, 'settings token TTL is 12 hours');
+$layout = \TradingBot\Notifications\TelegramEventLayout::render([
+    'book' => 'LIVE',
+    'event' => 'MARTINGALE BASE ORDER OPENED',
+    'symbol' => 'XRPUSDT',
+    'side' => 'LONG',
+    'leverage' => 10,
+    'entry' => 1.23,
+]);
+tb_assert(str_contains($layout, '[LIVE]') && str_contains($layout, 'XRPUSDT'), 'telegram layout includes book and symbol');
 
 // Martingale DCA Strategy Test Suite
 \TradingBot\Tests\Strategies\MartingaleStrategyTest::run('tb_assert');
