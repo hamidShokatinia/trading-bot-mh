@@ -40,6 +40,7 @@ return [
         'fallback_official' => Helpers::envBool('TELEGRAM_FALLBACK_OFFICIAL', false),
         'api_id' => Helpers::envString('TELEGRAM_API_ID', ''),
         'api_hash' => Helpers::envString('TELEGRAM_API_HASH', ''),
+        'phone' => Helpers::envString('TELEGRAM_PHONE', ''),
     ],
     'signal_watch' => [
         'enabled' => Helpers::envBool('SIGNAL_WATCH_ENABLED', false),
