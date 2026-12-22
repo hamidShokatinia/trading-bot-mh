@@ -22,7 +22,9 @@ final class TelegramUserClient
 
     public function libraryAvailable(): bool
     {
-        return class_exists(\danog\MadelineProto\API::class);
+        return PHP_VERSION_ID >= 80200
+            && PHP_INT_SIZE === 8
+            && class_exists(\danog\MadelineProto\API::class);
     }
 
     /**
@@ -98,7 +100,7 @@ final class TelegramUserClient
             throw new RuntimeException('Two-factor password is required.');
         }
 
-        $this->api()->complete2faLogin($password);
+        $this->api()->complete2falogin($password);
         $this->writeLoginState(['step' => 'authorized']);
 
         return $this->status();
@@ -179,7 +181,7 @@ final class TelegramUserClient
     private function api(): object
     {
         if (!$this->libraryAvailable()) {
-            throw new RuntimeException('MadelineProto is not installed. Run composer install so the Telegram user session can start.');
+            throw new RuntimeException('MadelineProto needs PHP 8.2+ 64-bit and composer install before the Telegram user session can start.');
         }
 
         $creds = $this->credentials();

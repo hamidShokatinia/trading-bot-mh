@@ -5,7 +5,14 @@ declare(strict_types=1);
 $root = dirname(__DIR__);
 $vendorAutoload = $root . DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR . 'autoload.php';
 
-if (is_file($vendorAutoload)) {
+if (
+    is_file($vendorAutoload)
+    && PHP_VERSION_ID >= 80200
+    && PHP_INT_SIZE === 8
+    && extension_loaded('mbstring')
+    && extension_loaded('xml')
+    && extension_loaded('fileinfo')
+) {
     require $vendorAutoload;
 }
 
