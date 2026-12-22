@@ -330,16 +330,64 @@ SQL;
         $stmt->execute(['since' => AppTime::startOfDay()]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        if (!is_array($row)) {
-            return [
-                'closed_count' => 0,
-                'wins' => 0,
-                'losses' => 0,
-                'leveraged_pnl_sum' => 0.0,
-                'realized_usdt_sum' => 0.0,
-            ];
-        }
+        return $this->normalizeBookStats(is_array($row) ? $row : []);
+    }
 
+    /**
+     * Closed-trade stats for one book between two timestamps.
+     *
+     * @return array{closed_count: int, wins: int, losses: int, leveraged_pnl_sum: float, realized_usdt_sum: float}
+     */
+    public function bookStatsBetween(string $mode, string $since, string $until, string $strategy = 'all'): array
+    {
+        $mode = PerformanceReportRepository::normalizeMode($mode);
+        $strategy = PerformanceReportRepository::normalizeStrategy($strategy);
+        $modeSql = $this->executionModeSql($mode === 'all' ? 'all' : $mode);
+        $strategySql = $this->strategySlugSql($strategy);
+        $cursorSql = $this->cursorPositionFilterSql($strategy, 'p');
+        $joinSql = ($strategy === 'all' || CursorModelCatalog::isCursorSlug($strategy))
+            ? ''
+            : 'INNER JOIN strategies s ON s.id = p.strategy_id';
+        $sql = <<<SQL
+SELECT
+    COUNT(*) AS closed_count,
+    COALESCE(SUM(p.result = 'WIN'), 0) AS wins,
+    COALESCE(SUM(p.result = 'LOSS'), 0) AS losses,
+    ROUND(COALESCE(SUM(COALESCE(p.leveraged_pnl_percent, 0)), 0), 4) AS leveraged_pnl_sum,
+    ROUND(COALESCE(SUM(COALESCE(p.position_pnl_usdt, p.realized_pnl_usdt, 0)), 0), 4) AS realized_usdt_sum
+FROM positions p
+{$joinSql}
+WHERE p.status <> 'OPEN'
+  AND COALESCE(p.closed_at, p.updated_at) >= :since
+  AND COALESCE(p.closed_at, p.updated_at) < :until
+{$strategySql}
+{$cursorSql}
+{$modeSql}
+SQL;
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute(['since' => $since, 'until' => $until]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $this->normalizeBookStats(is_array($row) ? $row : []);
+    }
+
+    public function openCount(string $mode = 'all'): int
+    {
+        $mode = PerformanceReportRepository::normalizeMode($mode);
+        $modeSql = $this->executionModeSql($mode === 'all' ? 'all' : $mode);
+        $sql = 'SELECT COUNT(*) FROM positions p WHERE p.status = \'OPEN\'' . $modeSql;
+        $stmt = $this->pdo->query($sql);
+
+        return (int) (($stmt === false ? false : $stmt->fetchColumn()) ?: 0);
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array{closed_count: int, wins: int, losses: int, leveraged_pnl_sum: float, realized_usdt_sum: float}
+     */
+    private function normalizeBookStats(array $row): array
+    {
         return [
             'closed_count' => (int) ($row['closed_count'] ?? 0),
             'wins' => (int) ($row['wins'] ?? 0),

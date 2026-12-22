@@ -28,4 +28,5 @@ $ttl = max(60, $budget + 5);
 
 exit($app->runLockedCron('position_monitor', $ttl, static function (Application $app): void {
     $app->services()->positionMonitor()->run(true);
+    $app->services()->dailyStatusService()->maybeSend(true);
 }));

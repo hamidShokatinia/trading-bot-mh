@@ -66,6 +66,22 @@ final class AppTime
             ->format('Y-m-d H:i:s');
     }
 
+    /** Start of the trading day that ended at the latest reset. */
+    public static function startOfPreviousDay(?DateTimeImmutable $reference = null): string
+    {
+        return self::tradingDayStart($reference)
+            ->modify('-1 day')
+            ->format('Y-m-d H:i:s');
+    }
+
+    /** Calendar date (Y-m-d) of the trading day that ended at the latest reset. */
+    public static function previousTradingDay(?DateTimeImmutable $reference = null): string
+    {
+        return self::tradingDayStart($reference)
+            ->modify('-1 day')
+            ->format('Y-m-d');
+    }
+
     /** Y-m-d for a unix timestamp (seconds or ms) in the current trading day window. */
     public static function calendarDay(int $unixOrMs): string
     {

@@ -54,6 +54,7 @@ cPanel cron examples:
 * * * * * php /home/USER/trading-bot/cron/position_monitor.php
 * * * * * php /home/USER/trading-bot/cron/market_scan.php
 * * * * * php /home/USER/trading-bot/cron/telegram_signal_watch.php
+0 0 * * * php /home/USER/trading-bot/cron/daily_status.php
 ```
 
 ## OHLC resolution

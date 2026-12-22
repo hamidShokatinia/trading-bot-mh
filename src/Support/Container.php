@@ -48,6 +48,8 @@ use TradingBot\Telegram\TelegramSignalParser;
 use TradingBot\Telegram\TelegramSignalRepository;
 use TradingBot\Telegram\TelegramSignalWatcher;
 use TradingBot\Telegram\TelegramUserClient;
+use TradingBot\Reports\DailyStatusFormatter;
+use TradingBot\Reports\DailyStatusService;
 use TradingBot\Reports\DashboardRepository;
 use TradingBot\Reports\PerformanceReportRepository;
 use TradingBot\Reports\TradingReportFormatter;
@@ -851,6 +853,24 @@ final class Container
             $this->logger(),
             $this->cronLock(),
             $this->strategyRepository()
+        ));
+    }
+
+    public function dailyStatusFormatter(): DailyStatusFormatter
+    {
+        return $this->once('daily_status_formatter', fn (): DailyStatusFormatter => new DailyStatusFormatter());
+    }
+
+    public function dailyStatusService(): DailyStatusService
+    {
+        return $this->once('daily_status_service', fn (): DailyStatusService => new DailyStatusService(
+            $this->app->root(),
+            $this->config(),
+            $this->dashboardRepository(),
+            $this->dailyStatusFormatter(),
+            $this->notifications(),
+            $this->logger(),
+            $this->cronLock()
         ));
     }
 

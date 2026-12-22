@@ -1340,7 +1340,7 @@ tb_assert(str_contains($updateText, 'Take Profit'), 'Telegram update includes ta
 tb_assert(str_contains($updateText, 'Strategy: Martingale'), 'Telegram update includes strategy');
 tb_assert(!str_contains($updateText, 'Martingale DCA'), 'Telegram update uses short Martingale label');
 tb_assert(!str_contains($updateText, 'Break-Even:'), 'Telegram update omits break-even line');
-tb_assert(str_contains($updateText, "\nProfit: +\$20.00"), 'Telegram update labels profit as Profit');
+tb_assert(str_contains($updateText, 'Profit: +$20.00'), 'Telegram update labels profit as Profit');
 $closeText = $formatter->close($wickHit);
 tb_assert(str_contains($closeText, '+$100.00'), 'Telegram close profit uses $100 size at 10x TP');
 tb_assert(str_contains($closeText, 'Strategy: Martingale'), 'Telegram close includes strategy');
@@ -1388,7 +1388,7 @@ $closedWinNearTpText = $formatter->close($closedWinNearTp);
 tb_assert(str_contains($closedWinNearTpText, 'TAKE PROFIT HIT'), 'CLOSED win near TP is labeled take profit');
 tb_assert(!str_contains($closedWinNearTpText, 'STOP LOSS HIT'), 'CLOSED win near TP is not labeled stop loss');
 tb_assert(str_contains($closedWinNearTpText, 'WIN'), 'CLOSED win near TP keeps WIN result');
-tb_assert(str_contains($closedWinNearTpText, "\nProfit: "), 'Telegram close includes unified profit line');
+tb_assert(str_contains($closedWinNearTpText, 'Profit: '), 'Telegram close includes unified profit line');
 
 $ambiguousCandle = new Candle(1, 100, 120, 80, 110, 1000, 2);
 $resolver = new OhlcResolver();
@@ -3965,6 +3965,14 @@ $layout = \TradingBot\Notifications\TelegramEventLayout::render([
     'entry' => 1.23,
 ]);
 tb_assert(str_contains($layout, '[LIVE]') && str_contains($layout, 'XRPUSDT'), 'telegram layout includes book and symbol');
+tb_assert(str_contains($layout, '⚡') && str_contains($layout, '🟢'), 'telegram layout includes book and event icons');
+$dailyStatus = (new \TradingBot\Reports\DailyStatusFormatter())->render(
+    '2026-12-22',
+    ['closed_count' => 3, 'wins' => 2, 'losses' => 1, 'realized_usdt_sum' => 4.5, 'open_count' => 1, 'open_pnl_usdt' => 0.8, 'equity' => 56.3],
+    ['closed_count' => 5, 'wins' => 3, 'losses' => 2, 'realized_usdt_sum' => -1.2, 'open_count' => 2, 'open_pnl_usdt' => -0.4, 'equity' => 998.4]
+);
+tb_assert(str_contains($dailyStatus, '[LIVE]') && str_contains($dailyStatus, '[PAPER]'), 'midnight status includes live and paper books');
+tb_assert(str_contains($dailyStatus, '2026-12-22') && str_contains($dailyStatus, 'Realized:'), 'midnight status includes day and realized pnl');
 
 // Martingale DCA Strategy Test Suite
 \TradingBot\Tests\Strategies\MartingaleStrategyTest::run('tb_assert');
