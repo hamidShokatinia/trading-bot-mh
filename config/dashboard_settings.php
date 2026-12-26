@@ -22,7 +22,6 @@ return [
         'indicators' => ['title_en' => 'Indicators', 'title_fa' => 'اندیکاتورها'],
         'martingale' => ['title_en' => 'Martingale DCA Strategy', 'title_fa' => 'استراتژی مارتینگل DCA'],
         'telegram' => ['title_en' => 'Telegram', 'title_fa' => 'تلگرام'],
-        'signal_watch' => ['title_en' => 'Signal Watch', 'title_fa' => 'پایش سیگنال'],
     ],
     'fields' => [
         ['key' => 'DASHBOARD_REFRESH_SECONDS', 'group' => 'dashboard', 'type' => 'int', 'title_en' => 'Auto refresh (seconds)', 'title_fa' => 'بروزرسانی خودکار (ثانیه)', 'desc_en' => 'How often the dashboard reloads data (10–300).', 'desc_fa' => 'فاصله بروزرسانی خودکار داشبورد (۱۰ تا ۳۰۰).', 'min' => 10, 'max' => 300],
@@ -176,10 +175,5 @@ return [
         ['key' => 'TELEGRAM_CHAT_ID', 'group' => 'telegram', 'type' => 'string', 'title_en' => 'Telegram chat ID', 'title_fa' => 'شناسه چت تلگرام', 'desc_en' => 'Destination chat for bot notices.', 'desc_fa' => 'چت مقصد پیام‌های ربات.'],
         ['key' => 'TELEGRAM_API_URL', 'group' => 'telegram', 'type' => 'string', 'title_en' => 'Telegram API URL', 'title_fa' => 'آدرس API تلگرام', 'desc_en' => 'Outbound sendMessage gateway URL.', 'desc_fa' => 'آدرس درگاه ارسال پیام.'],
         ['key' => 'TELEGRAM_FALLBACK_OFFICIAL', 'group' => 'telegram', 'type' => 'bool', 'title_en' => 'Fallback to official Telegram API', 'title_fa' => 'بازگشت به API رسمی تلگرام', 'desc_en' => 'Retry sendMessage against api.telegram.org if the custom gateway fails.', 'desc_fa' => 'در صورت خطای درگاه سفارشی، ارسال از api.telegram.org.'],
-
-        ['key' => 'SIGNAL_WATCH_ENABLED', 'group' => 'signal_watch', 'type' => 'bool', 'title_en' => 'Signal watch enabled', 'title_fa' => 'فعال‌سازی پایش سیگنال', 'desc_en' => 'Poll watched Telegram channels. Stays off until a user session and watchlist exist.', 'desc_fa' => 'خواندن کانال‌های تلگرام. تا ورود حساب کاربری و فهرست پایش خاموش می‌ماند.'],
-        ['key' => 'SIGNAL_WATCH_PAPER_AUTO_TRADE', 'group' => 'signal_watch', 'type' => 'bool', 'title_en' => 'Paper auto-trade watchlist signals', 'title_fa' => 'ورود خودکار پیپر از سیگنال', 'desc_en' => 'Open paper positions only when a watchlist channel publishes a parsed signal. Never sends a live order.', 'desc_fa' => 'فقط موقعیت پیپر باز می‌شود. هرگز سفارش لایو ارسال نمی‌شود.'],
-        ['key' => 'SIGNAL_WATCH_LEVERAGE', 'group' => 'signal_watch', 'type' => 'int', 'title_en' => 'Signal paper leverage', 'title_fa' => 'اهرم پیپر سیگنال', 'desc_en' => 'Leverage for paper signal trades.', 'desc_fa' => 'اهرم معاملات پیپر سیگنال.', 'min' => 1, 'max' => 20],
-        ['key' => 'SIGNAL_WATCH_POSITION_SIZE', 'group' => 'signal_watch', 'type' => 'float', 'title_en' => 'Signal paper margin (USDT)', 'title_fa' => 'مارجین پیپر سیگنال (USDT)', 'desc_en' => 'Fixed paper margin for each signal trade.', 'desc_fa' => 'مارجین ثابت هر معامله پیپر سیگنال.', 'min' => 1],
     ],
 ];

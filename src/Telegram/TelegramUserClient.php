@@ -219,31 +219,15 @@ final class TelegramUserClient
      */
     private function credentials(): array
     {
-        $fromFile = [];
-        if (is_file($this->credentialsPath())) {
-            $decoded = json_decode((string) file_get_contents($this->credentialsPath()), true);
-            if (is_array($decoded)) {
-                $fromFile = $decoded;
-            }
-        }
-
-        $fileId = trim((string) ($fromFile['api_id'] ?? ''));
-        $fileHash = trim((string) ($fromFile['api_hash'] ?? ''));
-
         return [
-            'api_id' => $fileId !== '' ? $fileId : trim((string) $this->config->get('telegram.api_id', '')),
-            'api_hash' => $fileHash !== '' ? $fileHash : trim((string) $this->config->get('telegram.api_hash', '')),
+            'api_id' => '',
+            'api_hash' => '',
         ];
     }
 
     private function configuredPhone(): string
     {
-        $fromState = trim((string) ($this->loginState()['phone'] ?? ''));
-        if ($fromState !== '') {
-            return $fromState;
-        }
-
-        return trim((string) $this->config->get('telegram.phone', ''));
+        return '';
     }
 
     private function statusCredentialsReady(): bool

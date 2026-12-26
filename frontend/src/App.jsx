@@ -14,7 +14,6 @@ import { TradeHistoryTable } from './components/TradeHistoryTable';
 import { StrategyAnalytics } from './components/StrategyAnalytics';
 import { LogViewer } from './components/LogViewer';
 import { SettingsHub } from './components/SettingsHub';
-import { SignalsHub } from './components/SignalsHub';
 import { VersionModal } from './components/VersionModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
@@ -679,14 +678,6 @@ export const App = () => {
                   addToast={addToast}
                   onOpenSettings={handleOpenSettings}
                 />
-              </div>
-            )}
-
-            {activeView === 'signals' && (
-              <div className="tab-content-smooth">
-                <ErrorBoundary fallbackTitle="Signal watch rendering error caught safely.">
-                  <SignalsHub settingsToken={settingsToken} addToast={addToast} />
-                </ErrorBoundary>
               </div>
             )}
 

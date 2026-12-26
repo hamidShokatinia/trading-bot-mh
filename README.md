@@ -25,7 +25,6 @@ Steps 1-12 remain for the legacy trend/breakout/AI paper MVP (still supported).
 ## Requirements
 
 - PHP 8.1+ with cURL, JSON, PDO, and pdo_mysql
-- PHP 8.2+ 64-bit plus Composer when using the Telegram user-account signal watcher (`danog/madelineproto` 8)
 - MySQL 8.x
 - Composer optional for the core bot (PSR-4 fallback autoload is included)
 - Cron (cPanel)
@@ -53,7 +52,6 @@ cPanel cron examples:
 ```text
 * * * * * php /home/USER/trading-bot/cron/position_monitor.php
 * * * * * php /home/USER/trading-bot/cron/market_scan.php
-* * * * * php /home/USER/trading-bot/cron/telegram_signal_watch.php
 0 0 * * * php /home/USER/trading-bot/cron/daily_status.php
 ```
 

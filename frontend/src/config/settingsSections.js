@@ -37,12 +37,11 @@ export const CONFIG_SECTIONS = [
   },
   {
     id: 'signals',
-    label: 'Signals',
-    title: 'Telegram & Signal Watch',
+    label: 'Telegram',
+    title: 'Telegram Notices',
     icon: '📡',
     tabs: [
       { group: 'telegram', label: 'Telegram' },
-      { group: 'signal_watch', label: 'Signal Watch' },
     ],
   },
   {
