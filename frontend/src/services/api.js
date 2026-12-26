@@ -236,8 +236,8 @@ export const api = {
       return await response.json();
     } catch (_e) {
       return {
-        version: '3.8.2-react',
-        build: '2026.12.22',
+        version: '3.8.3-react',
+        build: '2026.12.26',
         engine: 'PHP 8.1+ & React 18',
         phase: 'Live & Paper Parity & Demo Removal',
         changelog: [
