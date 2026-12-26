@@ -12,7 +12,7 @@ export const VersionModal = ({ isOpen, onClose }) => {
 
   if (!isOpen) return null;
 
-  const currentVer = versionData?.version || '3.8.3-react';
+  const currentVer = versionData?.version || '3.8.4-react';
   const buildDate = versionData?.build || '2026.12.26';
   const changelog = versionData?.changelog || [
     {
