@@ -16,6 +16,12 @@ use TradingBot\Repository\InMemoryPositionRepository;
 use TradingBot\Repository\InMemoryPositionUpdateRepository;
 use TradingBot\Risk\PositionSizer;
 use TradingBot\Risk\RiskManager;
+use TradingBot\Support\AppTime;
+use TradingBot\Trading\Balance;
+use TradingBot\Trading\ExchangeInterface;
+use TradingBot\Trading\ExchangePosition;
+use TradingBot\Trading\Order;
+use TradingBot\Trading\OrderRequest;
 use TradingBot\Strategies\Martingale\InMemoryMartingaleCycleRepository;
 use TradingBot\Strategies\Martingale\MartingaleConfig;
 use TradingBot\Strategies\Martingale\MartingaleCycle;
@@ -60,6 +66,8 @@ final class MartingaleStrategyTest
             'testTelegramMessageThreading',
             'testCapacityCalculatorFormula',
             'testLiveMatchesPaperDefaultsAndBooksStayIsolated',
+            'testMirroredPaperCloseUsesLiveExitPrice',
+            'testLiveWickReversalWaitsForExchangeTakeProfit',
         ];
 
         foreach ($methods as $method) {
@@ -549,6 +557,129 @@ final class MartingaleStrategyTest
         $this->assertSame(101, $sent[2]['reply_to']);
     }
 
+    public function testMirroredPaperCloseUsesLiveExitPrice(): void
+    {
+        $harness = $this->buildHarness();
+        $paper = $harness['positions']->create([
+            'symbol' => 'AVAXUSDT',
+            'side' => 'LONG',
+            'timeframe' => '5m',
+            'strategy_id' => 1,
+            'strategy_slug' => 'martingale',
+            'confidence' => 85,
+            'risk_reward' => 1.0,
+            'leverage' => 5,
+            'candle_open_time' => 1_700_000_000_000,
+            'entry_price' => 5.8390,
+            'stop_loss' => 4.9853,
+            'take_profit' => 5.9268,
+            'current_price' => 5.8390,
+            'quantity' => 16.0,
+            'position_size' => 18.69,
+            'experiment_key' => 'sim:martingale:ALL:NORMAL',
+        ]);
+        $harness['cycles']->create([
+            'cycle_id' => 'MTG-PAPER1',
+            'symbol' => 'AVAXUSDT',
+            'side' => 'LONG',
+            'state' => MartingaleCycle::STATE_ACTIVE,
+            'mode' => 'paper',
+            'active_position_id' => $paper->id,
+            'weighted_avg_price' => 5.8390,
+            'current_take_profit' => 5.9268,
+            'context_data' => ['mirrored_from_live_cycle_id' => 'MTG-LIVE1'],
+        ]);
+
+        $closed = $harness['positionManager']->close($paper, Position::TP_HIT, 5.7450);
+        $this->assertEqualsWithDelta(5.7450, (float) $closed->closePrice, 1e-8);
+        $this->assertSame('LOSS', $closed->result);
+
+        $solo = $harness['positions']->create([
+            'symbol' => 'XRPUSDT',
+            'side' => 'LONG',
+            'timeframe' => '5m',
+            'strategy_id' => 1,
+            'strategy_slug' => 'martingale',
+            'confidence' => 85,
+            'risk_reward' => 1.0,
+            'leverage' => 5,
+            'candle_open_time' => 1_700_000_100_000,
+            'entry_price' => 1.0,
+            'stop_loss' => 0.9,
+            'take_profit' => 1.1,
+            'current_price' => 1.0,
+            'quantity' => 50.0,
+            'position_size' => 10.0,
+            'experiment_key' => 'sim:martingale:ALL:NORMAL',
+        ]);
+        $soloClosed = $harness['positionManager']->close($solo, Position::TP_HIT, 1.05);
+        $this->assertEqualsWithDelta(1.1, (float) $soloClosed->closePrice, 1e-8);
+        $this->assertSame('WIN', $soloClosed->result);
+    }
+
+    public function testLiveWickReversalWaitsForExchangeTakeProfit(): void
+    {
+        $exchange = new MartingaleLiveHoldExchange(5.0, 100.0);
+        $config = new Config([
+            'trading' => [
+                'trading_enabled' => true,
+                'trading_mode' => 'live',
+                'live_enabled' => true,
+                'live' => ['enabled' => true],
+            ],
+        ]);
+        $positions = new InMemoryPositionRepository();
+        $updates = new InMemoryPositionUpdateRepository();
+        $cycles = new InMemoryMartingaleCycleRepository($positions);
+        $pnl = new PnLCalculator(new ToobitFuturesCostModel(0.0006, 0.0002));
+        $live = new LiveExecutor($config, $exchange, new Logger(sys_get_temp_dir(), false));
+        $manager = new PositionManager($positions, $updates, $pnl, new OhlcResolver(), $config, $live, null, $cycles);
+
+        $openedAt = AppTime::fromUnix(1_700_000_000);
+        $livePos = $positions->create([
+            'symbol' => 'AVAXUSDT',
+            'side' => 'LONG',
+            'timeframe' => '5m',
+            'strategy_id' => 1,
+            'strategy_slug' => 'martingale',
+            'confidence' => 85,
+            'risk_reward' => 1.0,
+            'leverage' => 5,
+            'candle_open_time' => 1_700_000_000_000,
+            'entry_price' => 100.0,
+            'stop_loss' => 90.0,
+            'take_profit' => 110.0,
+            'current_price' => 100.0,
+            'quantity' => 5.0,
+            'position_size' => 100.0,
+            'exchange_order_id' => 'live-open-1',
+            'experiment_key' => 'live:martingale:ALL:NORMAL',
+            'opened_at' => $openedAt,
+        ]);
+        $cycles->create([
+            'cycle_id' => 'MTG-LIVEWICK',
+            'symbol' => 'AVAXUSDT',
+            'side' => 'LONG',
+            'state' => MartingaleCycle::STATE_ACTIVE,
+            'step' => 0,
+            'max_safety_orders' => 5,
+            'mode' => 'live',
+            'active_position_id' => $livePos->id,
+        ]);
+
+        $entryCandle = new Candle(1_700_000_000_000, 99.0, 101.0, 98.0, 100.0, 1000, 1_700_000_299_999);
+        $wickCandle = new Candle(1_700_000_300_000, 100.0, 112.0, 99.0, 101.0, 1000, 1_700_000_599_999);
+        $held = $manager->applyCandles($livePos, [$entryCandle, $wickCandle], 101.0, false);
+        $this->assertSame(Position::OPEN, $held->status);
+        $this->assertSame(0, $exchange->createOrderCalls);
+
+        $throughCandle = new Candle(1_700_000_600_000, 101.0, 112.0, 100.5, 111.0, 1000, 1_700_000_899_999);
+        $closed = $manager->applyCandles($held, [$throughCandle], 111.0, false);
+        $this->assertSame(Position::TP_HIT, $closed->status);
+        $this->assertSame(1, $exchange->createOrderCalls);
+        $this->assertEqualsWithDelta(111.0, (float) $closed->closePrice, 1e-8);
+    }
+
     public function testCapacityCalculatorFormula(): void
     {
         // M0=5, M_so=5, N=3, S_vol=2.0 -> Cycle = 5 + 5*(1 + 2 + 4) = 40
@@ -793,5 +924,51 @@ final class MartingaleStrategyTest
         if (!str_contains($haystack, $needle)) {
             throw new RuntimeException(sprintf('Expected string to contain "%s"', $needle));
         }
+    }
+}
+
+final class MartingaleLiveHoldExchange implements ExchangeInterface
+{
+    public int $createOrderCalls = 0;
+
+    public function __construct(
+        private readonly float $quantity,
+        private readonly float $entryPrice,
+    ) {
+    }
+
+    public function getBalance(): Balance
+    {
+        return new Balance('USDT', 10000, 10000);
+    }
+
+    public function createOrder(OrderRequest $request): Order
+    {
+        $this->createOrderCalls++;
+
+        return new Order(
+            'close-' . $this->createOrderCalls,
+            $request->symbol,
+            $request->side,
+            'MARKET',
+            Order::STATUS_FILLED,
+            $this->quantity,
+            111.0,
+            $this->quantity
+        );
+    }
+
+    public function cancelOrder(string $orderId): void
+    {
+    }
+
+    public function getOrder(string $orderId): Order
+    {
+        return new Order($orderId, 'AVAXUSDT', 'LONG', 'MARKET', Order::STATUS_FILLED, $this->quantity, $this->entryPrice, $this->quantity);
+    }
+
+    public function getPosition(string $symbol): ExchangePosition
+    {
+        return new ExchangePosition($symbol, 'LONG', $this->quantity, $this->entryPrice, 5);
     }
 }

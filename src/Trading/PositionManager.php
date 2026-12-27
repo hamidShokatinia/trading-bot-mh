@@ -79,6 +79,29 @@ final class PositionManager
             $this->positions->updatePrice($position->id, $candle->close, $priceChange, $leveraged);
             $fresh = $this->positions->find($position->id) ?? $position;
 
+            if ($this->live !== null && $this->live->shouldManageExchange($fresh)) {
+                $fresh = $this->syncExchangeState($fresh);
+                if (!$fresh->isOpen()) {
+                    return $fresh;
+                }
+
+                $confirmPrice = $lastPrice !== null && $lastPrice > 0.0 ? $lastPrice : $candle->close;
+                $stillHit = $this->marketExitHit(
+                    $fresh->side,
+                    $confirmPrice,
+                    (float) $fresh->stopLoss,
+                    (float) $fresh->takeProfit,
+                    $this->isStopLossArmed($fresh)
+                );
+                if ($stillHit === null) {
+                    // Wick touched TP/SL, but price reversed and the exchange position is still open.
+                    $position = $fresh;
+                    continue;
+                }
+
+                return $this->close($fresh, $stillHit, $confirmPrice);
+            }
+
             return $this->close($fresh, $hit, $candle->close);
         }
 
@@ -466,6 +489,7 @@ final class PositionManager
         $manageLive = $this->live !== null && $this->live->shouldManageExchange($position);
         $useMarket = $marketPrice !== null && $marketPrice > 0 && (
             $manageLive
+            || $this->settlesMirroredPaperAtProvidedExit($position)
             || !in_array($status, [Position::TP_HIT, Position::SL_HIT], true)
         );
         $exit = $useMarket ? $marketPrice : $theoreticalExit;
@@ -610,6 +634,24 @@ final class PositionManager
         $liveCycle = $this->martingaleCycles->findByCycleId($liveCycleId);
 
         return $liveCycle !== null && $liveCycle->isActive();
+    }
+
+    /**
+     * Mirrored paper must settle at the live fill, including TP/SL closes.
+     * Independent paper keeps the resting take-profit / stop price.
+     */
+    private function settlesMirroredPaperAtProvidedExit(Position $position): bool
+    {
+        if ($position->isExchangeLive() || $position->strategySlug !== 'martingale' || $this->martingaleCycles === null) {
+            return false;
+        }
+
+        $cycle = $this->martingaleCycles->findActiveByPositionId($position->id);
+        if ($cycle === null) {
+            return false;
+        }
+
+        return trim((string) ($cycle->contextData['mirrored_from_live_cycle_id'] ?? '')) !== '';
     }
 
     private function isStopLossArmed(Position $position): bool
