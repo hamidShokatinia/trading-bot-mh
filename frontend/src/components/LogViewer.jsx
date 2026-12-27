@@ -59,6 +59,7 @@ export const LogViewer = React.memo(({ logs = [], activeBook = 'all', trades = [
           }))
         : [];
 
+      let merged;
       if (bookFilter === 'live') {
         merged = liveEntries;
       } else if (bookFilter === 'paper') {
