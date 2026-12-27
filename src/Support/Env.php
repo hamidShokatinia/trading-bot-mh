@@ -56,13 +56,31 @@ final class Env
 
     public static function exists(string $key): bool
     {
-        if (array_key_exists($key, $_ENV) || array_key_exists($key, $_SERVER)) {
-            return true;
+        return !self::isBlank(self::current($key));
+    }
+
+    private static function current(string $key): mixed
+    {
+        if (array_key_exists($key, $_ENV) && !self::isBlank($_ENV[$key])) {
+            return $_ENV[$key];
+        }
+
+        if (array_key_exists($key, $_SERVER) && !self::isBlank($_SERVER[$key])) {
+            return $_SERVER[$key];
         }
 
         $value = getenv($key);
 
-        return $value !== false && $value !== '';
+        return $value === false ? null : $value;
+    }
+
+    private static function isBlank(mixed $value): bool
+    {
+        if ($value === null || $value === false) {
+            return true;
+        }
+
+        return is_string($value) ? trim($value) === '' : false;
     }
 
     private static function parseValue(string $value): string

@@ -597,14 +597,16 @@ export const App = () => {
                       ? `$${parseFloat(balances.live?.total_usdt ?? balances.live?.wallet_balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                       : (balances.live?.disabled
                         ? 'DISABLED'
-                        : (balances.live?.error ? 'Exchange Error' : '$0.00'))
+                        : (balances.live?.error
+                          ? (/api key|secret|not configured|credentials/i.test(balances.live.error) ? 'API KEYS MISSING' : 'Exchange Error')
+                          : '$0.00'))
                   }
                   meta={
                     balances.live?.available
                       ? `Avail: $${parseFloat(balances.live?.available_usdt ?? balances.live?.available_balance ?? 0).toFixed(2)} ${balances.live?.asset || 'USDT'}${balances.live?.live_enabled === false || balances.live?.disabled ? ' | Live Book Off' : (balances.live?.orders_enabled === false ? ' | Gate Locked' : '')}`
                       : (balances.live?.disabled
                         ? 'Live trading mode disabled'
-                        : (balances.live?.error ? (balances.live.error.length > 25 ? `${balances.live.error.slice(0, 22)}...` : balances.live.error) : 'Toobit Inactive'))
+                        : (balances.live?.error || 'Toobit Inactive'))
                   }
                   type={balances.live?.available ? 'bull' : (balances.live?.disabled ? 'neutral' : 'warn')}
                   badgeText={

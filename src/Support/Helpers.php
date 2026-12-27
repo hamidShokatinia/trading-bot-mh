@@ -8,13 +8,23 @@ final class Helpers
 {
     public static function env(string $key, mixed $default = null): mixed
     {
-        $value = $_ENV[$key] ?? $_SERVER[$key] ?? getenv($key);
+        foreach ([
+            array_key_exists($key, $_ENV) ? $_ENV[$key] : null,
+            array_key_exists($key, $_SERVER) ? $_SERVER[$key] : null,
+            getenv($key),
+        ] as $value) {
+            if ($value === false || $value === null) {
+                continue;
+            }
 
-        if ($value === false || $value === null || $value === '') {
-            return $default;
+            if (is_string($value) && trim($value) === '') {
+                continue;
+            }
+
+            return $value;
         }
 
-        return $value;
+        return $default;
     }
 
     public static function envDefined(string $key): bool

@@ -22,6 +22,7 @@ use TradingBot\Trading\Position;
 use TradingBot\Trading\PositionManager;
 use TradingBot\Trading\ToobitFuturesCostModel;
 use TradingBot\Trading\TradingProfileResolver;
+use TradingBot\Trading\UnsupportedExchange;
 
 final class DashboardHandler
 {
@@ -1526,6 +1527,16 @@ final class DashboardHandler
 
     private function liveExchangeBalance(): array
     {
+        if ($this->exchange instanceof UnsupportedExchange) {
+            return [
+                'available' => false,
+                'asset' => 'USDT',
+                'available_usdt' => null,
+                'total_usdt' => null,
+                'error' => 'Toobit API key/secret are not configured.',
+            ];
+        }
+
         try {
             $balance = $this->exchange->getBalance();
 

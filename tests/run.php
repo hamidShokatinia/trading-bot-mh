@@ -510,6 +510,16 @@ unlink($envFile);
 unset($_ENV['TB_TEST_A'], $_SERVER['TB_TEST_A']);
 putenv('TB_TEST_A');
 
+$envFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'trading-bot-env-empty-' . uniqid('', true) . '.env';
+$_SERVER['TB_TEST_A'] = '';
+$_ENV['TB_TEST_A'] = '';
+file_put_contents($envFile, "TB_TEST_A=fromfile\n");
+Env::load($envFile);
+tb_assert(($_ENV['TB_TEST_A'] ?? null) === 'fromfile', 'Env::load fills empty placeholder values from .env');
+unlink($envFile);
+unset($_ENV['TB_TEST_A'], $_SERVER['TB_TEST_A']);
+putenv('TB_TEST_A');
+
 Application::reset();
 $app = Application::boot(dirname(__DIR__));
 tb_assert(in_array((string) $app->config()->get('market.provider'), ['toobit', 'binance'], true), 'Application boots config without database');

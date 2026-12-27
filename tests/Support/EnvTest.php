@@ -62,4 +62,14 @@ final class EnvTest extends TestCase
 
         $this->assertSame('fromfile', $_ENV['TB_TEST_A']);
     }
+
+    public function testLoadFillsEmptyEnvValues(): void
+    {
+        $_ENV['TB_TEST_A'] = '';
+        file_put_contents($this->file, "TB_TEST_A=fromfile\n");
+
+        Env::load($this->file);
+
+        $this->assertSame('fromfile', $_ENV['TB_TEST_A']);
+    }
 }

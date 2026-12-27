@@ -34,6 +34,14 @@ final class HelpersTest extends TestCase
         $this->assertSame('legacy', Helpers::envString('TEST_HELPER_KEY', 'legacy'));
     }
 
+    public function testEnvSkipsEmptyEnvAndReadsServerValue(): void
+    {
+        $_ENV['TEST_HELPER_KEY'] = '';
+        $_SERVER['TEST_HELPER_KEY'] = 'from-server';
+
+        $this->assertSame('from-server', Helpers::envString('TEST_HELPER_KEY'));
+    }
+
     public function testEnvBoolParsesTruthyValues(): void
     {
         $_ENV['TEST_HELPER_KEY'] = 'true';
