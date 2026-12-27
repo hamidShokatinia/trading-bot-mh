@@ -421,7 +421,7 @@ export const App = () => {
 
   // Require password at app load
   if (!isUnlocked) {
-    return <AppLockScreen onUnlocked={handleAppUnlocked} version="3.8.5" />;
+    return <AppLockScreen onUnlocked={handleAppUnlocked} version="3.8.6" />;
   }
 
   const filterLabel = strategyFilters.map((s) => STRATEGY_LABELS[s] || s.toUpperCase()).join(', ');
