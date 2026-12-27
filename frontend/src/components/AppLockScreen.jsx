@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { api } from '../services/api';
 
-export const AppLockScreen = React.memo(({ onUnlocked, version = '3.8.3' }) => {
+export const AppLockScreen = React.memo(({ onUnlocked, version = '3.8.4' }) => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isUnlocking, setIsUnlocking] = useState(false);
