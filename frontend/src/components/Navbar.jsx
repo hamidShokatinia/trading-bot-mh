@@ -15,6 +15,7 @@ const getInitialTheme = () => {
 
 const ACTIVE_STRATEGY_OPTIONS = [
   { slug: 'martingale', label: 'Martingale DCA', icon: '🪜', active: true },
+  { slug: 'ny_session', label: 'NY Session', icon: '🗽', active: true },
 ];
 
 const formatIranTime = () => {
@@ -268,7 +269,7 @@ export const Navbar = React.memo(({
               v{version}
             </button>
           </div>
-          <div className="brand-subtitle">Martingale DCA Execution Matrix</div>
+          <div className="brand-subtitle">Martingale DCA and NY Session</div>
         </div>
       </div>
 

@@ -21,6 +21,7 @@ return [
         'fees' => ['title_en' => 'Fees', 'title_fa' => 'کارمزد'],
         'indicators' => ['title_en' => 'Indicators', 'title_fa' => 'اندیکاتورها'],
         'martingale' => ['title_en' => 'Martingale DCA Strategy', 'title_fa' => 'استراتژی مارتینگل DCA'],
+        'ny_session' => ['title_en' => 'NY Session Strategy', 'title_fa' => 'استراتژی سشن نیویورک'],
         'telegram' => ['title_en' => 'Telegram', 'title_fa' => 'تلگرام'],
     ],
     'fields' => [
@@ -74,10 +75,12 @@ return [
         ['key' => 'PAPER_INITIAL_BALANCE', 'group' => 'paper_risk', 'type' => 'float', 'title_en' => 'Paper initial balance', 'title_fa' => 'موجودی اولیه پیپر', 'desc_en' => 'Starting balance for paper sizing.', 'desc_fa' => 'موجودی اولیه برای محاسبه حجم پیپر.'],
 
         ['key' => 'LIVE_MARTINGALE_ENABLED', 'group' => 'live_strategies', 'type' => 'bool', 'title_en' => 'Live Martingale DCA', 'title_fa' => 'مارتینگل DCA لایو', 'desc_en' => 'Enable Martingale DCA cycle execution on the live exchange book.', 'desc_fa' => 'فعال‌سازی استراتژی مارتینگل DCA در معاملات لایو.'],
+        ['key' => 'LIVE_NY_SESSION_ENABLED', 'group' => 'live_strategies', 'type' => 'bool', 'title_en' => 'Live NY Session', 'title_fa' => 'سشن نیویورک لایو', 'desc_en' => 'Keep off. NY Session is paper-only until paper results are reviewed.', 'desc_fa' => 'خاموش بماند. سشن نیویورک فقط پیپر است تا نتیجه پیپر بررسی شود.'],
         ['key' => 'LIVE_MARTINGALE_DIRECTION_MODE', 'group' => 'live_strategies', 'type' => 'enum', 'options' => ['ALL', 'LONG_ONLY', 'SHORT_ONLY'], 'title_en' => 'Live Martingale direction', 'title_fa' => 'جهت مارتینگل لایو', 'desc_en' => 'ALL, LONG_ONLY, or SHORT_ONLY.', 'desc_fa' => 'ALL، LONG_ONLY یا SHORT_ONLY.'],
 
         ['key' => 'PAPER_MARTINGALE_ENABLED', 'group' => 'paper_strategies', 'type' => 'bool', 'title_en' => 'Paper Martingale DCA', 'title_fa' => 'مارتینگل DCA پیپر', 'desc_en' => 'Enable Martingale DCA cycle execution on the paper simulation book.', 'desc_fa' => 'فعال‌سازی استراتژی مارتینگل DCA در معاملات پیپر.'],
         ['key' => 'PAPER_MARTINGALE_DIRECTION_MODE', 'group' => 'paper_strategies', 'type' => 'enum', 'options' => ['ALL', 'LONG_ONLY', 'SHORT_ONLY'], 'title_en' => 'Paper Martingale direction', 'title_fa' => 'جهت مارتینگل پیپر', 'desc_en' => 'ALL, LONG_ONLY, or SHORT_ONLY.', 'desc_fa' => 'ALL، LONG_ONLY یا SHORT_ONLY.'],
+        ['key' => 'PAPER_NY_SESSION_ENABLED', 'group' => 'paper_strategies', 'type' => 'bool', 'title_en' => 'Paper NY Session', 'title_fa' => 'سشن نیویورک پیپر', 'desc_en' => 'Enable the paper-only New York session strategy.', 'desc_fa' => 'فعال‌سازی استراتژی سشن نیویورک فقط روی حساب پیپر.'],
 
         ['key' => 'APP_DAY_RESET_TIME', 'group' => 'shared', 'type' => 'time', 'title_en' => 'Daily reset time', 'title_fa' => 'ساعت ریست روزانه', 'desc_en' => 'When daily profit/loss caps reset for both books (HH:MM).', 'desc_fa' => 'زمان ریست سقف سود/ضرر برای هر دو مود (ساعت:دقیقه).'],
         ['key' => 'PROFIT_LOCK_ENABLED', 'group' => 'shared', 'type' => 'bool', 'title_en' => 'Profit lock enabled', 'title_fa' => 'قفل سود فعال', 'desc_en' => 'Trail stop-loss after net profit threshold (after fees).', 'desc_fa' => 'جابجایی استاپ پس از رسیدن به سود خالص (بعد از کارمزد).'],
@@ -170,6 +173,11 @@ return [
         ['key' => 'MARTINGALE_LOSS_CAP_CLOSE_ENABLED', 'group' => 'martingale', 'type' => 'bool', 'title_en' => 'Force-close opens on loss cap', 'title_fa' => 'بستن اجباری در سقف ضرر', 'desc_en' => 'Force-close open Martingale trades when strategy loss cap is hit (default false).', 'desc_fa' => 'بستن اجباری معاملات باز هنگام برخورد به سقف ضرر.'],
         ['key' => 'MARTINGALE_IGNORE_BOOK_DAILY_CAPS', 'group' => 'martingale', 'type' => 'bool', 'title_en' => 'Ignore shared book daily caps', 'title_fa' => 'نادیده گرفتن سقف روزانه حساب', 'desc_en' => 'Isolate Martingale from shared account daily profit/loss caps (default true).', 'desc_fa' => 'جدا کردن مارتینگل از سقف‌های روزانه مشترک حساب.'],
         ['key' => 'MARTINGALE_IGNORE_TRADING_HOURS', 'group' => 'martingale', 'type' => 'bool', 'title_en' => 'Ignore trading hours (24/7)', 'title_fa' => 'معامله ۲۴ ساعته', 'desc_en' => 'Allow 24/7 Martingale trading, bypassing global trading hours (default true).', 'desc_fa' => 'امکان معامله شبانه‌روزی بدون محدودیت ساعات معاملاتی.'],
+
+        ['key' => 'NY_SESSION_SYMBOLS', 'group' => 'ny_session', 'type' => 'list', 'title_en' => 'NY Session symbols', 'title_fa' => 'نمادهای سشن نیویورک', 'desc_en' => 'Paper symbols scanned for the NY session setup.', 'desc_fa' => 'نمادهای پیپر برای اسکن سشن نیویورک.'],
+        ['key' => 'NY_SESSION_MIN_RR', 'group' => 'ny_session', 'type' => 'float', 'title_en' => 'Minimum reward/risk', 'title_fa' => 'حداقل ریوارد به ریسک', 'desc_en' => 'Skip the setup when the opposite range target is below this reward/risk.', 'desc_fa' => 'اگر هدف سمت مقابل کمتر از این ریوارد باشد، ستاپ رد می‌شود.', 'min' => 1],
+        ['key' => 'NY_SESSION_SWING_BARS', 'group' => 'ny_session', 'type' => 'int', 'title_en' => 'Swing bars', 'title_fa' => 'کندل‌های سوئینگ', 'desc_en' => 'Bars on each side of a 1m swing pivot.', 'desc_fa' => 'تعداد کندل دو طرف پیوت سوئینگ یک‌دقیقه‌ای.', 'min' => 1, 'max' => 5],
+        ['key' => 'NY_SESSION_STOP_BUFFER_PCT', 'group' => 'ny_session', 'type' => 'float', 'title_en' => 'Stop buffer (%)', 'title_fa' => 'بافر استاپ (٪)', 'desc_en' => 'Percent beyond the sweep wick for the protective stop.', 'desc_fa' => 'درصد فاصله استاپ فراتر از شدو سوئیپ.', 'min' => 0],
 
         ['key' => 'TELEGRAM_PARSE_MODE', 'group' => 'telegram', 'type' => 'enum', 'options' => ['HTML', 'Markdown', 'MarkdownV2'], 'title_en' => 'Telegram parse mode', 'title_fa' => 'حالت پارس تلگرام', 'desc_en' => 'Formatting used for outbound Telegram notices.', 'desc_fa' => 'قالب پیام‌های خروجی تلگرام.'],
         ['key' => 'TELEGRAM_CHAT_ID', 'group' => 'telegram', 'type' => 'string', 'title_en' => 'Telegram chat ID', 'title_fa' => 'شناسه چت تلگرام', 'desc_en' => 'Destination chat for bot notices.', 'desc_fa' => 'چت مقصد پیام‌های ربات.'],

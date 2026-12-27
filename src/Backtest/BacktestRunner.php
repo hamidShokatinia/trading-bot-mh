@@ -17,8 +17,10 @@ use TradingBot\Strategies\StrategyResult;
  */
 final class BacktestRunner
 {
-    public const ALLOWED_STRATEGIES = [];
+    public const ALLOWED_STRATEGIES = ['ny_session'];
     public const TIMEFRAME = '5m';
+    public const NY_TIMEFRAME = '1m';
+    public const NY_WINDOW_BARS = 900;
     public const STARTING_EQUITY = 10000.0;
     public const RISK_FRACTION = 0.01;
     public const WARMUP_BARS = 80;
@@ -55,16 +57,18 @@ final class BacktestRunner
 
         $days = max(self::MIN_DAYS, min(self::MAX_DAYS, $days));
         $slugs = $this->normalizeSlugs($strategySlugs);
+        $nyOnly = $slugs === ['ny_session'];
+        $timeframe = $nyOnly ? self::NY_TIMEFRAME : self::TIMEFRAME;
 
-        $candles5m = $this->history->history($symbol, self::TIMEFRAME, $days, true);
-        if (count($candles5m) < self::WARMUP_BARS + 5) {
+        $candles = $this->history->history($symbol, $timeframe, $days, true);
+        if (count($candles) < self::WARMUP_BARS + 5) {
             throw new \RuntimeException(
                 'Not enough candle history for backtest on ' . $symbol
-                . ' (need at least ' . (self::WARMUP_BARS + 5) . ' bars of ' . self::TIMEFRAME . ').'
+                . ' (need at least ' . (self::WARMUP_BARS + 5) . ' bars of ' . $timeframe . ').'
             );
         }
 
-        $higherByTf = [
+        $higherByTf = $nyOnly ? [] : [
             '1h' => $this->history->history($symbol, '1h', $days, true),
             '15m' => $this->history->history($symbol, '15m', $days, true),
         ];
@@ -74,7 +78,7 @@ final class BacktestRunner
             $strategies[$slug] = $this->factory->make($slug);
         }
 
-        return $this->simulate($symbol, self::TIMEFRAME, $candles5m, $higherByTf, $strategies, $days);
+        return $this->simulate($symbol, $timeframe, $candles, $higherByTf, $strategies, $days);
     }
 
     /**
@@ -158,7 +162,7 @@ final class BacktestRunner
                     continue;
                 }
 
-                $window = $this->sliceWindow($candles5m, $i);
+                $window = $this->sliceWindow($candles5m, $i, $timeframe === self::NY_TIMEFRAME ? self::NY_WINDOW_BARS : self::WINDOW_BARS);
                 $this->hydrateHigherTimeframes($state['strategy'], $higherByTf, $closeTime);
 
                 $result = $this->analyzeResult(
@@ -274,9 +278,10 @@ final class BacktestRunner
      * @param list<Candle> $candles
      * @return list<Candle>
      */
-    private function sliceWindow(array $candles, int $endIndex): array
+    private function sliceWindow(array $candles, int $endIndex, ?int $windowBars = null): array
     {
-        $start = max(0, $endIndex - self::WINDOW_BARS + 1);
+        $windowBars ??= self::WINDOW_BARS;
+        $start = max(0, $endIndex - $windowBars + 1);
 
         return array_values(array_slice($candles, $start, $endIndex - $start + 1));
     }

@@ -72,6 +72,7 @@ final class FreshStartReset
 
             $strategies = [
                 ['Martingale DCA', 'martingale', 'Multi-step Dollar-Cost Averaging (DCA) Martingale with dynamic leverage and ATR/RSI/BB signals', 1],
+                ['NY Session', 'ny_session', 'Paper-only New York session liquidity, structure shift, and propulsion-block entries', 1],
             ];
 
             $ins = $this->pdo->prepare(
@@ -100,8 +101,8 @@ final class FreshStartReset
             }
 
             try {
-                $this->pdo->exec("DELETE FROM strategies WHERE slug NOT IN ('martingale')");
-                $this->pdo->exec("DELETE FROM strategy_configurations WHERE strategy_slug NOT IN ('martingale')");
+                $this->pdo->exec("DELETE FROM strategies WHERE slug NOT IN ('martingale', 'ny_session')");
+                $this->pdo->exec("DELETE FROM strategy_configurations WHERE strategy_slug NOT IN ('martingale', 'ny_session')");
             } catch (Throwable) {
             }
 
@@ -117,8 +118,8 @@ final class FreshStartReset
             'equity' => $this->equity,
             'deleted_rows' => $deleted,
             'cleared_log_files' => $this->clearLogFiles(),
-            'enabled' => ['martingale'],
-            'message' => 'Paper book reset to $' . number_format($this->equity, 0) . '. History cleared. Martingale DCA enabled.',
+            'enabled' => ['martingale', 'ny_session'],
+            'message' => 'Paper book reset to $' . number_format($this->equity, 0) . '. History cleared. Martingale DCA and paper NY Session enabled.',
         ];
     }
 

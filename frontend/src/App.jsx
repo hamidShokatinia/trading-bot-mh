@@ -19,6 +19,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 
 const STRATEGY_LABELS = {
   martingale: 'Martingale DCA',
+  ny_session: 'NY Session',
 };
 
 const STAT_ICONS = {
@@ -485,7 +486,7 @@ export const App = () => {
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                  {(strategyFilters.length === 1 && strategyFilters[0] === 'martingale') && (
+                  {(strategyFilters.length === 1 && ['martingale', 'ny_session'].includes(strategyFilters[0])) && (
                     <button
                       type="button"
                       className="btn"

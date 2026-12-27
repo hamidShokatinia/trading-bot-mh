@@ -73,6 +73,7 @@ final class StrategyRepository implements StrategyRepositoryInterface
 
         $meta = [
             'martingale' => ['Martingale DCA', 'Multi-step Dollar-Cost Averaging (DCA) Martingale with dynamic leverage and ATR/RSI/BB signals'],
+            'ny_session' => ['NY Session', 'Paper-only New York session liquidity, structure shift, and propulsion-block entries'],
         ];
 
         try {

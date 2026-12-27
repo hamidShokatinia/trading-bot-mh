@@ -174,7 +174,8 @@ export const mockDashboardData = {
     }
   ],
   strategies_meta: {
-    martingale: { id: 1, name: "Martingale DCA", slug: "martingale", in_catalog: true, enabled: true, live_enabled: false, paper_enabled: true }
+    martingale: { id: 1, name: "Martingale DCA", slug: "martingale", in_catalog: true, enabled: true, live_enabled: false, paper_enabled: true },
+    ny_session: { id: 2, name: "NY Session", slug: "ny_session", in_catalog: true, enabled: true, live_enabled: false, paper_enabled: true }
   },
   directions: {
     long: { trades: 92, win_rate: 68.5, pnl: 940.35 },

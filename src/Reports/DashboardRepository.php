@@ -454,10 +454,12 @@ SQL;
     {
         $labels = [
             'martingale' => 'Martingale DCA',
+            'ny_session' => 'NY Session',
         ];
 
         $versions = [
             'martingale' => '1.0.0',
+            'ny_session' => '1.0.0',
         ];
 
         $bySlug = [];

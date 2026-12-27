@@ -107,6 +107,7 @@ final class SchemaMigrator
 
         $catalog = [
             'martingale' => ['Martingale DCA', 'Multi-step Dollar-Cost Averaging (DCA) Martingale with dynamic leverage and ATR/RSI/BB signals'],
+            'ny_session' => ['NY Session', 'Paper-only New York session liquidity, structure shift, and propulsion-block entries'],
             'telegram_signal' => ['Telegram Signal Watch', 'Paper-only positions opened from watched Telegram signal channels'],
         ];
 
@@ -150,7 +151,7 @@ final class SchemaMigrator
         }
 
         $rows = $pdo->query(
-            "SELECT id, slug, name FROM strategies WHERE slug NOT IN ('martingale', 'telegram_signal')"
+            "SELECT id, slug, name FROM strategies WHERE slug NOT IN ('martingale', 'ny_session', 'telegram_signal')"
         )->fetchAll(PDO::FETCH_ASSOC);
 
         $removedSlugs = [
@@ -300,13 +301,13 @@ final class SchemaMigrator
             try {
                 $pdo->exec(
                     "DELETE FROM strategy_configurations
-                     WHERE strategy_slug NOT IN ('martingale', 'telegram_signal')"
+                     WHERE strategy_slug NOT IN ('martingale', 'ny_session', 'telegram_signal')"
                 );
             } catch (\Throwable) {}
         }
 
         $stmt = $pdo->prepare(
-            "DELETE FROM strategies WHERE slug NOT IN ('martingale', 'telegram_signal')"
+            "DELETE FROM strategies WHERE slug NOT IN ('martingale', 'ny_session', 'telegram_signal')"
         );
         $stmt->execute();
 

@@ -33,6 +33,7 @@ export const CONFIG_SECTIONS = [
     icon: '🪜',
     tabs: [
       { group: 'martingale', label: 'Martingale DCA' },
+      { group: 'ny_session', label: 'NY Session' },
     ],
   },
   {

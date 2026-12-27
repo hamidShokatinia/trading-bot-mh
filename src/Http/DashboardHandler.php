@@ -708,6 +708,7 @@ final class DashboardHandler
                     );
                     $labels = [
                         'martingale' => 'Martingale DCA',
+                        'ny_session' => 'NY Session',
                     ];
                     $name = $labels[$slug] ?? ucwords(str_replace('_', ' ', $slug));
                     $insertStmt->execute([

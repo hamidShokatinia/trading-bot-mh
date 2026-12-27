@@ -164,7 +164,8 @@ CREATE TABLE IF NOT EXISTS position_updates (
 
 INSERT INTO strategies (name, slug, description, enabled, configuration_json)
 VALUES
-    ('Martingale DCA', 'martingale', 'Multi-step Dollar-Cost Averaging (DCA) Martingale with dynamic leverage and ATR/RSI/BB signals', 1, JSON_OBJECT())
+    ('Martingale DCA', 'martingale', 'Multi-step Dollar-Cost Averaging (DCA) Martingale with dynamic leverage and ATR/RSI/BB signals', 1, JSON_OBJECT()),
+    ('NY Session', 'ny_session', 'Paper-only New York session liquidity, structure shift, and propulsion-block entries', 1, JSON_OBJECT())
 ON DUPLICATE KEY UPDATE
     name = VALUES(name),
     description = VALUES(description);

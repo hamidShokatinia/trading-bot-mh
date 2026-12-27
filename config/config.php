@@ -135,11 +135,28 @@ return [
             'ignore_book_daily_caps' => Helpers::envBool('MARTINGALE_IGNORE_BOOK_DAILY_CAPS', true),
             'ignore_trading_hours' => Helpers::envBool('MARTINGALE_IGNORE_TRADING_HOURS', true),
         ],
+        'ny_session' => [
+            'enabled' => Helpers::envBool('PAPER_NY_SESSION_ENABLED', true)
+                || Helpers::envBool('LIVE_NY_SESSION_ENABLED', false),
+            'live_enabled' => Helpers::envBool('LIVE_NY_SESSION_ENABLED', false),
+            'paper_enabled' => Helpers::envBool('PAPER_NY_SESSION_ENABLED', true),
+            'direction_mode' => Helpers::envString('NY_SESSION_DIRECTION_MODE', 'ALL'),
+            'signal_mode' => Helpers::envString('NY_SESSION_SIGNAL_MODE', 'NORMAL'),
+            'timeframe' => '1m',
+            'symbols' => Helpers::envList('NY_SESSION_SYMBOLS', ['XAUUSDT', 'BTCUSDT', 'ETHUSDT']),
+            'min_rr' => Helpers::envFloat('NY_SESSION_MIN_RR', 4.0),
+            'swing_bars' => Helpers::envInt('NY_SESSION_SWING_BARS', 2),
+            'stop_buffer_pct' => Helpers::envFloat('NY_SESSION_STOP_BUFFER_PCT', 0.02),
+        ],
     ],
     'strategy_policies' => [
         'martingale' => [
             'direction_mode' => Helpers::envString('MARTINGALE_DIRECTION_MODE', 'ALL'),
             'signal_mode' => Helpers::envString('MARTINGALE_SIGNAL_MODE', 'NORMAL'),
+        ],
+        'ny_session' => [
+            'direction_mode' => Helpers::envString('NY_SESSION_DIRECTION_MODE', 'ALL'),
+            'signal_mode' => Helpers::envString('NY_SESSION_SIGNAL_MODE', 'NORMAL'),
         ],
     ],
     'ai' => [

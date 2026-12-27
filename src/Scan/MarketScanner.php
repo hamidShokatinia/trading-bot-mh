@@ -188,6 +188,10 @@ final class MarketScanner
             $openedCount += $this->pendingFiller->process($profile, $prices);
         }
 
+        $nyOpened = $this->scanNySession($profile, $enabled);
+        $qualified += $nyOpened;
+        $openedCount += $nyOpened;
+
         if ($this->martingale !== null) {
             foreach ($enabled as $record) {
                 if ($record->slug !== 'martingale') {
@@ -233,6 +237,92 @@ final class MarketScanner
             'qualified' => $qualified,
             'opened' => $openedCount,
         ];
+    }
+
+    /**
+     * @param list<StrategyRecord> $enabled
+     */
+    private function scanNySession(TradingProfile $profile, array $enabled): int
+    {
+        $record = null;
+        foreach ($enabled as $candidate) {
+            if ($candidate->slug === 'ny_session') {
+                $record = $candidate;
+                break;
+            }
+        }
+        if ($record === null) {
+            return 0;
+        }
+
+        if (!$profile->isPaper()) {
+            echo '  [NY Session] skipped: paper-only, live book refused' . PHP_EOL;
+            $this->logger->event('NY session skipped on live book', [
+                'mode' => $profile->mode,
+            ]);
+
+            return 0;
+        }
+
+        if (!$profile->isStrategyEnabled('ny_session')) {
+            return 0;
+        }
+
+        $configured = array_map(
+            static fn ($symbol): string => strtoupper(trim((string) $symbol)),
+            (array) $this->config->get('strategies.ny_session.symbols', ['XAUUSDT', 'BTCUSDT', 'ETHUSDT'])
+        );
+        $book = array_map(static fn ($symbol): string => strtoupper(trim((string) $symbol)), $profile->symbols);
+        $symbols = [];
+        foreach ($configured as $symbol) {
+            if ($symbol !== '' && in_array($symbol, $book, true)) {
+                $symbols[] = $symbol;
+            }
+        }
+        if ($symbols === []) {
+            echo '  [NY Session] skipped: no paper symbols in NY_SESSION_SYMBOLS' . PHP_EOL;
+
+            return 0;
+        }
+
+        try {
+            $strategy = $this->factory->make('ny_session');
+        } catch (Throwable $exception) {
+            $this->logger->exception('NY session factory failed', $exception, ['mode' => $profile->mode]);
+
+            return 0;
+        }
+
+        $opened = 0;
+        $scanned = 0;
+        foreach ($symbols as $symbol) {
+            $scanned++;
+            try {
+                $candles = $this->market->getCandles($symbol, '1m', 1000);
+                $position = $this->engine->process(
+                    $symbol,
+                    '1m',
+                    $candles,
+                    $strategy,
+                    (int) $record->id,
+                    'ny_session',
+                    null,
+                    $profile
+                );
+                if ($position !== null) {
+                    $opened++;
+                }
+            } catch (Throwable $exception) {
+                $this->logger->exception('NY session scan failed', $exception, [
+                    'mode' => $profile->mode,
+                    'symbol' => $symbol,
+                ]);
+            }
+        }
+
+        echo sprintf('  [NY Session] scanned=%d opened=%d', $scanned, $opened) . PHP_EOL;
+
+        return $opened;
     }
 
     private function printCapMessages(TradingProfile $profile): void

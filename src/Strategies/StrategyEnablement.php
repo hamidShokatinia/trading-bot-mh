@@ -11,6 +11,7 @@ final class StrategyEnablement
 {
     public const CATALOG = [
         'martingale',
+        'ny_session',
     ];
 
     private readonly TradingProfileResolver $profiles;
@@ -52,7 +53,7 @@ final class StrategyEnablement
             return (bool) $configured;
         }
 
-        return $slug === 'martingale';
+        return $slug === 'martingale' || $slug === 'ny_session';
     }
 
     public function isEnabledForMode(string $slug, string $mode): bool

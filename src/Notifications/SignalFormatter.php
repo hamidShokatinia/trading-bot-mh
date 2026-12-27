@@ -144,6 +144,7 @@ final class SignalFormatter
     {
         return match ($slug) {
             'martingale' => 'Martingale',
+            'ny_session' => 'NY Session',
             'telegram_signal' => 'Telegram Signal',
             default => $slug ? str_replace('_', ' ', ucwords($slug, '_')) : 'Unknown',
         };

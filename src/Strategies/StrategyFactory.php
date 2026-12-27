@@ -37,6 +37,7 @@ final class StrategyFactory
 
         return match ($baseSlug) {
             'martingale' => new MartingaleStrategy($params, $this->indicators),
+            'ny_session' => new NySessionStrategy($params),
             default => throw new InvalidArgumentException('Unknown strategy: ' . $slug),
         };
     }

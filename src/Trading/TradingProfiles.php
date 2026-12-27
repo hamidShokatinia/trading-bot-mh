@@ -242,6 +242,7 @@ final class TradingProfiles
             ),
             'strategies' => [
                 'martingale' => self::strategyBlock($prefix, 'MARTINGALE', true),
+                'ny_session' => self::strategyBlock($prefix, 'NY_SESSION', $prefix === 'PAPER'),
             ],
         ];
     }

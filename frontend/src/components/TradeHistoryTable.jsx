@@ -354,6 +354,7 @@ const TradeHistoryTableComponent = ({ trades = [] }) => {
                             const s = String(t.strategy_slug || t.strategy || 'Martingale DCA');
                             const map = {
                               martingale: 'Martingale DCA',
+                              ny_session: 'NY Session',
                             };
                             return map[s.toLowerCase()] || s;
                           })()}

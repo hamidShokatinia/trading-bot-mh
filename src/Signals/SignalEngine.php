@@ -64,6 +64,16 @@ final class SignalEngine
             return null;
         }
 
+        if ($strategySlug === 'ny_session' && ($profile === null || !$profile->isPaper())) {
+            $this->logger->event('Signal skipped: ny_session is paper-only', [
+                'symbol' => strtoupper($symbol),
+                'strategy' => $strategySlug,
+                'mode' => $profile?->mode,
+            ]);
+
+            return null;
+        }
+
         $last = $candles[array_key_last($candles)];
 
         if (!$last instanceof Candle) {
@@ -193,6 +203,16 @@ final class SignalEngine
         $reasons = is_array($entry['reasons'] ?? null) ? $entry['reasons'] : [];
 
         if ($symbol === '' || $timeframe === '' || $strategyId < 1 || !in_array($side, ['LONG', 'SHORT'], true)) {
+            return null;
+        }
+
+        if ($strategySlug === 'ny_session' && ($profile === null || !$profile->isPaper())) {
+            $this->logger->event('Pending entry skipped: ny_session is paper-only', [
+                'symbol' => $symbol,
+                'strategy' => $strategySlug,
+                'mode' => $profile?->mode,
+            ]);
+
             return null;
         }
 

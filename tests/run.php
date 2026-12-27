@@ -136,6 +136,90 @@ function tb_flat_candles(int $count): array
     return tb_candles(array_fill(0, $count, 100.0), 800);
 }
 
+/**
+ * @return list<Candle>
+ */
+function tb_ny_session_candles(string $scenario): array
+{
+    $tz = new DateTimeZone('America/New_York');
+    $start = new DateTimeImmutable('2026-12-21 04:00:00', $tz);
+    $startMs = $start->getTimestamp() * 1000;
+    $bars = [];
+    $price = 150.0;
+
+    for ($i = 0; $i < 390; $i++) {
+        $openMs = $startMs + ($i * 60_000);
+        $ny = (new DateTimeImmutable('@' . intdiv($openMs, 1000)))->setTimezone($tz);
+        $minute = ((int) $ny->format('G')) * 60 + (int) $ny->format('i');
+        $open = $price;
+        $close = $price;
+        $high = $price + 0.4;
+        $low = $price - 0.4;
+
+        if ($minute === 5 * 60) {
+            $high = 200.0;
+        }
+        if ($minute === 6 * 60) {
+            $low = 100.0;
+        }
+
+        $bars[] = new Candle($openMs, $open, $high, $low, $close, 10.0, $openMs + 59_999);
+    }
+
+    if ($scenario === 'none') {
+        return $bars;
+    }
+
+    $path = $scenario === 'long'
+        ? [
+            [106.0, 107.0, 105.0, 106.0],
+            [106.0, 107.0, 105.4, 106.2],
+            [106.2, 110.0, 105.8, 108.0],
+            [108.0, 108.6, 106.4, 107.0],
+            [107.0, 107.4, 105.6, 106.4],
+            [106.4, 106.8, 104.8, 105.6],
+            [105.6, 106.0, 97.0, 100.0],
+            [100.0, 103.0, 99.4, 102.0],
+            [102.0, 104.2, 101.4, 103.4],
+            [103.4, 112.0, 103.0, 111.0],
+            [111.0, 111.6, 108.8, 110.0],
+            [110.0, 111.0, 108.2, 109.2],
+            [109.2, 114.5, 108.8, 113.6],
+            [113.6, 113.8, 111.4, 112.2],
+            [112.2, 112.6, 110.6, 111.4],
+            [114.4, 115.6, 114.0, 115.2],
+        ]
+        : [
+            [194.0, 195.0, 193.4, 194.2],
+            [194.2, 195.0, 193.6, 194.0],
+            [194.0, 194.4, 190.0, 191.2],
+            [191.2, 193.4, 190.8, 192.6],
+            [192.6, 195.2, 192.0, 194.4],
+            [194.4, 197.0, 194.0, 196.2],
+            [196.2, 203.0, 195.6, 199.0],
+            [199.0, 199.6, 196.4, 197.2],
+            [197.2, 197.8, 194.6, 195.4],
+            [195.4, 195.8, 188.6, 189.0],
+            [189.0, 191.4, 188.4, 190.6],
+            [190.6, 191.2, 188.8, 189.8],
+            [189.8, 190.2, 185.0, 186.2],
+            [186.2, 188.4, 185.8, 187.6],
+            [187.6, 188.8, 186.6, 188.0],
+            [185.2, 185.4, 184.2, 184.5],
+        ];
+
+    $tradeStart = (new DateTimeImmutable('2026-12-21 09:30:00', $tz))->getTimestamp() * 1000;
+    foreach ($path as $offset => $ohlc) {
+        $openMs = $tradeStart + ($offset * 60_000);
+        $index = intdiv($openMs - $startMs, 60_000);
+        $bars[$index] = new Candle($openMs, $ohlc[0], $ohlc[1], $ohlc[2], $ohlc[3], 10.0, $openMs + 59_999);
+    }
+
+    $lastIndex = intdiv(($tradeStart + ((count($path) - 1) * 60_000)) - $startMs, 60_000);
+
+    return array_slice($bars, 0, $lastIndex + 1);
+}
+
 function tb_strategy_params(): array
 {
     return [
@@ -222,6 +306,7 @@ function tb_config(array $override = []): Config
                 'paper_track_inverse' => false,
                 'strategies' => [
                     'martingale' => ['enabled' => false, 'direction_mode' => 'ALL', 'signal_mode' => 'NORMAL'],
+                    'ny_session' => ['enabled' => false, 'direction_mode' => 'ALL', 'signal_mode' => 'NORMAL'],
                 ],
             ],
             'paper' => [
@@ -242,11 +327,13 @@ function tb_config(array $override = []): Config
                 'paper_track_inverse' => false,
                 'strategies' => [
                     'martingale' => ['enabled' => true, 'direction_mode' => 'ALL', 'signal_mode' => 'NORMAL'],
+                    'ny_session' => ['enabled' => true, 'direction_mode' => 'ALL', 'signal_mode' => 'NORMAL'],
                 ],
             ],
         ],
         'strategies' => [
             'martingale' => ['enabled' => true, 'direction_mode' => 'ALL', 'signal_mode' => 'NORMAL'],
+            'ny_session' => ['enabled' => true, 'paper_enabled' => true, 'live_enabled' => false, 'direction_mode' => 'ALL', 'signal_mode' => 'NORMAL', 'min_rr' => 4.0],
         ],
         'indicators' => tb_strategy_params(),
     ];
@@ -588,8 +675,9 @@ foreach (['trend_following', 'trend_following_2', 'breakout', 'break_even_sweep'
     tb_assert($threw, "StrategyFactory throws for non-catalog strategy {$removedSlug}");
 }
 
-tb_assert(StrategyEnablement::CATALOG === ['martingale'], 'Active catalog contains only martingale');
+tb_assert(StrategyEnablement::CATALOG === ['martingale', 'ny_session'], 'Active catalog contains martingale and ny_session');
 tb_assert($strategyFactory->make('martingale')->slug() === 'martingale', 'Factory maps martingale');
+tb_assert($strategyFactory->make('ny_session')->slug() === 'ny_session', 'Factory maps ny_session');
 $voucherStrategyThrew = false;
 try {
     $strategyFactory->make('voucher');
@@ -598,7 +686,7 @@ try {
 }
 tb_assert($voucherStrategyThrew, 'StrategyFactory rejects voucher as a strategy');
 tb_assert(
-    PerformanceReportRepository::normalizeStrategies('martingale,voucher,v_shape,sp2l') === ['martingale'],
+    PerformanceReportRepository::normalizeStrategies('martingale,ny_session,voucher,v_shape,sp2l') === ['martingale', 'ny_session'],
     'Strategy filter normalizes active catalog slugs only'
 );
 
@@ -653,11 +741,21 @@ $alwaysLong = new class implements StrategyInterface {
         return 'martingale';
     }
 
+    public function version(): string
+    {
+        return '1.0.0';
+    }
+
     public function analyze(string $symbol, string $timeframe, array $candles): StrategyResult
     {
         $last = $candles[array_key_last($candles)];
 
         return new StrategyResult(StrategyResult::LONG, 84, ['EMA20 > EMA50', 'ADX = 28'], $last->close);
+    }
+
+    public function generate(\TradingBot\Strategies\MarketContext $ctx): array
+    {
+        return [];
     }
 };
 
@@ -693,11 +791,21 @@ $alwaysOther = new class implements StrategyInterface {
         return 'martingale';
     }
 
+    public function version(): string
+    {
+        return '1.0.0';
+    }
+
     public function analyze(string $symbol, string $timeframe, array $candles): StrategyResult
     {
         $last = $candles[array_key_last($candles)];
 
         return new StrategyResult(StrategyResult::LONG, 84, ['EMA stack'], $last->close);
+    }
+
+    public function generate(\TradingBot\Strategies\MarketContext $ctx): array
+    {
+        return [];
     }
 };
 $trendBtc = $engine->process('BTCUSDT', '5m', $up, $alwaysOther, 2, 'martingale');
@@ -797,7 +905,7 @@ tb_assert($netLockMark !== null && $netLockSl !== null, 'Fee-aware exit prices r
 $gotFeeLock = $feeLock->nextStopLoss('LONG', 100.0, 90.0, $netLockMark, 10, 120.0);
 tb_assert($gotFeeLock !== null && abs($gotFeeLock - $netLockSl) < 1e-8, 'Fee-aware lock at net 3% sets SL to net +1.5%');
 tb_assert(
-    abs($feePnl->leveragedPercent('LONG', 100.0, $gotFeeLock, 10) - 1.5) < 1e-6,
+    $gotFeeLock !== null && abs($feePnl->leveragedPercent('LONG', 100.0, $gotFeeLock, 10) - 1.5) < 1e-6,
     'Locked SL yields about +1.5% net after fees'
 );
 
@@ -3973,6 +4081,69 @@ $dailyStatus = (new \TradingBot\Reports\DailyStatusFormatter())->render(
 );
 tb_assert(str_contains($dailyStatus, '[LIVE]') && str_contains($dailyStatus, '[PAPER]'), 'midnight status includes live and paper books');
 tb_assert(str_contains($dailyStatus, '2026-12-22') && str_contains($dailyStatus, 'Realized:'), 'midnight status includes day and realized pnl');
+
+$nyPaper = (new TradingProfileResolver(tb_config(['trading' => ['mode' => 'paper']])))->paper();
+$nyLive = (new TradingProfileResolver(tb_config([
+    'trading' => [
+        'mode' => 'live',
+        'live' => ['enabled' => true],
+        'paper' => ['enabled' => true],
+    ],
+])))->live();
+tb_assert($nyPaper->isStrategyEnabled('ny_session'), 'NY session is enabled on the paper book');
+tb_assert(!$nyLive->isStrategyEnabled('ny_session'), 'NY session stays disabled on the live book');
+tb_assert(\TradingBot\Backtest\BacktestRunner::ALLOWED_STRATEGIES === ['ny_session'], 'Backtest allow-list includes ny_session');
+
+$nyShort = tb_ny_session_candles('short');
+$nyLong = tb_ny_session_candles('long');
+$nyFlat = tb_ny_session_candles('none');
+$nyStrategy = new \TradingBot\Strategies\NySessionStrategy(['min_rr' => 4.0, 'swing_bars' => 2, 'stop_buffer_pct' => 0.02]);
+$nyShortResult = $nyStrategy->analyze('BTCUSDT', '1m', $nyShort);
+$nyLongResult = $nyStrategy->analyze('BTCUSDT', '1m', $nyLong);
+$nyNoneResult = $nyStrategy->analyze('BTCUSDT', '1m', $nyFlat);
+tb_assert($nyShortResult->direction === 'SHORT', 'NY session short fires after buy-side sweep, shift, and second low break');
+tb_assert($nyShortResult->stopLoss > $nyShortResult->entry && $nyShortResult->takeProfit < $nyShortResult->entry, 'NY session short stop is above entry and target is the range low');
+tb_assert(($nyShortResult->riskReward ?? 0) >= 4.0, 'NY session short meets minimum RR 4');
+tb_assert($nyLongResult->direction === 'LONG', 'NY session long fires after sell-side sweep, shift, and second high break');
+tb_assert($nyLongResult->stopLoss < $nyLongResult->entry && $nyLongResult->takeProfit > $nyLongResult->entry, 'NY session long stop is below entry and target is the range high');
+tb_assert(($nyLongResult->riskReward ?? 0) >= 4.0, 'NY session long meets minimum RR 4');
+tb_assert($nyNoneResult->direction === 'NONE', 'NY session stays flat when neither range side is touched');
+tb_assert($nyStrategy->analyze('BTCUSDT', '15m', $nyShort)->direction === 'NONE', 'NY session ignores non-1m candles');
+
+$nyGuardPositions = new InMemoryPositionRepository();
+$nyGuardConfig = tb_config(['trading' => ['mode' => 'paper']]);
+$nyGuardEngine = new SignalEngine(
+    $nyGuardConfig,
+    $nyGuardPositions,
+    new RiskManager($nyGuardConfig, $nyGuardPositions, new PositionSizer()),
+    new PaperTrader($nyGuardPositions),
+    new LiveExecutor($nyGuardConfig, new UnsupportedExchange(), new Logger(sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'tb-ny-live-' . uniqid('', true), true)),
+    new NullNotificationService(),
+    new SignalFormatter(),
+    new Logger(sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'tb-ny-engine-' . uniqid('', true), true),
+    new \TradingBot\Signals\SignalPolicyResolver($nyGuardConfig)
+);
+$nySignal = new class implements StrategyInterface {
+    public function slug(): string { return 'ny_session'; }
+    public function version(): string { return '1.0.0'; }
+    public function analyze(string $symbol, string $timeframe, array $candles): StrategyResult
+    {
+        $last = $candles[array_key_last($candles)];
+        return new StrategyResult(StrategyResult::SHORT, 90, ['ny'], $last->close, $last->close + 2.0, $last->close - 12.0, 6.0);
+    }
+    public function generate(\TradingBot\Strategies\MarketContext $ctx): array { return []; }
+};
+$nyNoProfile = $nyGuardEngine->process('BTCUSDT', '1m', $nyShort, $nySignal, 2, 'ny_session');
+tb_assert($nyNoProfile === null, 'NY session refuses execution without a paper profile');
+$nyLiveProfile = (new TradingProfileResolver(tb_config([
+    'trading' => ['mode' => 'live', 'live' => ['enabled' => true]],
+])))->live();
+$nyLiveOpen = $nyGuardEngine->process('BTCUSDT', '1m', $nyShort, $nySignal, 2, 'ny_session', null, $nyLiveProfile);
+tb_assert($nyLiveOpen === null, 'NY session refuses a live profile');
+tb_assert($nyGuardPositions->countOpen() === 0, 'NY session live refusal opens nothing');
+$nyPaperOpen = $nyGuardEngine->process('BTCUSDT', '1m', $nyShort, $nySignal, 2, 'ny_session', null, $nyPaper);
+tb_assert($nyPaperOpen instanceof Position, 'NY session opens on the paper book');
+tb_assert($nyPaperOpen !== null && str_starts_with((string) $nyPaperOpen->experimentKey, 'sim:'), 'NY session paper fill uses a sim experiment key');
 
 // Martingale DCA Strategy Test Suite
 \TradingBot\Tests\Strategies\MartingaleStrategyTest::run('tb_assert');

@@ -273,6 +273,7 @@ const PositionsTableComponent = ({
                         const s = String(pos.strategy_slug || pos.strategy || 'Martingale DCA');
                         const map = {
                           martingale: 'Martingale DCA',
+                          ny_session: 'NY Session',
                         };
                         return map[s.toLowerCase()] || s;
                       })()}
