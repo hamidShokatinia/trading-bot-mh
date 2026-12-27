@@ -2,13 +2,13 @@
   const { useState, useEffect, useRef, useCallback, useMemo, createElement: h } = React;
 
   // Version Metadata
-  const APP_VERSION = "3.8.5-react";
+  const APP_VERSION = "3.8.6-react";
   const APP_BUILD_DATE = "2026-10-11";
 
   // Changelog dataset
   const CHANGELOG_DATA = [
     {
-      version: "3.8.5",
+      version: "3.8.6",
       date: "2026-10-11",
       title: "Realized PnL Engine, Positions Size & Dynamic 5-20x Leverage",
       features: [
